@@ -1,6 +1,6 @@
 # Core ML & Quantization
 torch>=2.6.0
-transformers>=4.51.0
+transformers>=5.0.0  # qwen4_moe requires Transformers 5.x + trust_remote_code=True
 peft>=0.15.0
 accelerate>=1.5.0
 safetensors>=0.5.0
@@ -8,6 +8,7 @@ huggingface-hub>=0.29.0
 datasets>=3.4.0
 gguf>=0.14.0
 numpy>=1.26.0
+requests>=2.31.0
 optuna>=4.2.0
 
 # Evaluation & Verifiers (IFBench / HumanEval+ / GPQA)
@@ -22,3 +23,11 @@ absl-py>=2.1.0
 # Plotting & Testing
 matplotlib>=3.9.0
 pytest>=8.0.0
+
+# Optional training/verifier accelerators (install as needed):
+# pyyaml>=6.0.1
+# sympy>=1.13.0
+# flash-linear-attention  # fast Triton GDN kernels for BF16 RLVR training
+# cut-cross-entropy       # low-VRAM fused cross-entropy for BF16 RLVR training
+# Note: Full IFBench evaluation also requires cloning https://github.com/allenai/IFBench
+# and placing its directory on PYTHONPATH (for `evaluation_lib`).

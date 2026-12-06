@@ -57,8 +57,8 @@ from peft import LoraConfig, get_peft_model
 from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-LAB_ROOT = SCRIPT_DIR.parent
-for _p in (str(SCRIPT_DIR), str(LAB_ROOT / "qwen27b_upgrade"), str(LAB_ROOT)):
+REPO_ROOT = SCRIPT_DIR.parent
+for _p in (str(SCRIPT_DIR), str(REPO_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 

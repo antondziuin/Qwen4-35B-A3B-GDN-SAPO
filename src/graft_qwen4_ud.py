@@ -3,11 +3,11 @@ Surgical Tensor & 3D Expert-Slab GGUF Graft onto Unsloth Dynamic v3.1 (`UD-IQ2_M
 
 Streaming (`<2 GB` peak RAM), zero-leakage GGUF v3 writer + cryptographic self-verifier.
 
-Why this works (established by forensic sub-block audit `#1034`):
-  - Neither Phase-1 GDN-SAPO RL (modifies ONLY 90 GDN tensors = ~3.5% of weights) NOR
+Why this works (established by forensic sub-block audit):
+  - Neither Phase-1 GDN-SAPO RL (modifies ONLY 90 GDN tensors = 2.89% of 35B core weights) NOR
     Phase-2 Variant C Abliteration (modifies ONLY active-layer `ssm_out` / `attn_output` /
     `ffn_down_shexp` + `K_e / 256` [e.g. 64/256] selected expert slabs in `ffn_down_exps`)
-    touches the remaining ~91–96.5% of Qwen4-35B-A3B weights (`ffn_gate_exps`, `ffn_up_exps`,
+    touches the remaining ~87.0–95.8% of active Qwen4-35B-A3B weights (`ffn_gate_exps`, `ffn_up_exps`,
     `attn_{q,k,v}`, `hc_*`, `ffn_{gate,up}_shexp`, `output`, `token_embd`, `ple_*`, `indexer.*`,
     and the `192/256` untouched expert slabs of `ffn_down_exps`).
   - Starting from Apache-2.0 `unsloth/Qwen4-35B-A3B-GGUF` `UD-IQ2_M` (`14.056 GiB`), this tool:
@@ -151,17 +151,82 @@ def _tensor_flat_u8(t: Any) -> np.ndarray:
     return arr.view(np.uint8).reshape(-1)
 
 
-def _copy_all_kv_exact(reader: gguf.GGUFReader, writer: gguf.GGUFWriter) -> None:
-    """Copy EVERY donor KV field 100% verbatim in exact donor key order (including alignment & empty vals)."""
+def build_kv_overrides(
+    *,
+    model_name: Optional[str] = None,
+    quantized_by: Optional[str] = None,
+    repo_url: Optional[str] = None,
+    tags: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """Build validated GGUF KV metadata overrides while preserving donor attribution keys."""
+    ov: Dict[str, Any] = {}
+    if model_name is not None and str(model_name).strip():
+        ov["general.name"] = str(model_name).strip()
+    if quantized_by is not None and str(quantized_by).strip():
+        ov["general.quantized_by"] = str(quantized_by).strip()
+    if repo_url is not None and str(repo_url).strip():
+        ov["general.repo_url"] = str(repo_url).strip()
+    if tags is not None:
+        clean_tags = [str(t).strip() for t in tags if str(t).strip()]
+        if clean_tags:
+            ov["general.tags"] = clean_tags
+    return ov
+
+
+def _write_kv_override(writer: gguf.GGUFWriter, key: str, val: Any) -> None:
+    if isinstance(val, (list, tuple)):
+        writer.add_key_value(
+            key,
+            [str(x) for x in val],
+            gguf.GGUFValueType.ARRAY,
+            sub_type=gguf.GGUFValueType.STRING,
+        )
+    elif isinstance(val, bool):
+        writer.add_key_value(key, val, gguf.GGUFValueType.BOOL)
+    elif isinstance(val, str):
+        writer.add_key_value(key, val, gguf.GGUFValueType.STRING)
+    else:
+        raise TypeError(f"Unsupported KV override type for {key!r}: {type(val).__name__}")
+
+
+def _read_gguf_kv_value(reader: gguf.GGUFReader, key: str) -> Any:
+    f = reader.fields.get(key)
+    if f is None:
+        return None
+    vtype = f.types[0]
+    if vtype == gguf.GGUFValueType.ARRAY:
+        elem_type = f.types[-1]
+        if elem_type == gguf.GGUFValueType.STRING:
+            return [bytes(f.parts[idx]).decode("utf-8") for idx in f.data]
+        return [pv for idx in f.data for pv in f.parts[idx].tolist()]
+    if vtype == gguf.GGUFValueType.STRING:
+        return bytes(f.parts[f.data[0]]).decode("utf-8")
+    if vtype == gguf.GGUFValueType.BOOL:
+        return bool(f.parts[f.data[0]][0])
+    return f.parts[f.data[0]][0].item()
+
+
+def _copy_all_kv_exact(
+    reader: gguf.GGUFReader,
+    writer: gguf.GGUFWriter,
+    kv_overrides: Optional[Dict[str, Any]] = None,
+) -> None:
+    """Copy EVERY donor KV field verbatim in exact donor key order, applying optional `kv_overrides`."""
+    overrides = dict(kv_overrides or {})
+    written_overrides: Set[str] = set()
     writer.kv_data[0].clear()
     for key, f in reader.fields.items():
         if key in _SYNTHETIC_READER_KEYS:
             continue
-        vtype = f.types[0]
         if key == "general.alignment":
             align_val = int(f.contents())
             writer.add_custom_alignment(align_val)
             continue
+        if key in overrides:
+            _write_kv_override(writer, key, overrides[key])
+            written_overrides.add(key)
+            continue
+        vtype = f.types[0]
         if vtype == gguf.GGUFValueType.ARRAY:
             elem_type = f.types[-1]
             if elem_type == gguf.GGUFValueType.STRING:
@@ -176,6 +241,11 @@ def _copy_all_kv_exact(reader: gguf.GGUFReader, writer: gguf.GGUFWriter) -> None
             writer.add_key_value(key, bool(f.parts[f.data[0]][0]), gguf.GGUFValueType.BOOL)
         else:
             writer.add_key_value(key, f.parts[f.data[0]][0].item(), vtype)
+
+    # Append any new KV override keys not originally present in donor
+    for key, val in overrides.items():
+        if key not in written_overrides:
+            _write_kv_override(writer, key, val)
 
 
 def _kv_field_signature(f: Any) -> Tuple[Tuple[int, ...], bytes]:
@@ -400,9 +470,11 @@ def verify_graft(
     *,
     expected_tensor_count: Optional[int] = None,
     require_graft_diff: bool = True,
+    kv_overrides: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Cryptographic SHA-256 self-verifier over EVERY tensor, EVERY 3D expert slab, KV metadata, & alignment."""
     t0 = time.perf_counter()
+    overrides = dict(kv_overrides or {})
     rd_d = gguf.GGUFReader(str(donor_gguf), mode="r")
     rd_s = gguf.GGUFReader(str(source_gguf), mode="r")
     rd_o = gguf.GGUFReader(str(out_gguf), mode="r")
@@ -422,20 +494,27 @@ def verify_graft(
         if out_names != donor_names:
             raise AssertionError("Output tensor name sequence does not match donor GGUF!")
 
-        # 2. Exact donor KV metadata preservation (keys, order, types, raw values, alignment)
+        # 2. Exact donor KV metadata preservation (plus exact validation of explicit kv_overrides)
         d_keys = [k for k in rd_d.fields.keys() if k not in _SYNTHETIC_READER_KEYS]
+        expected_keys = list(d_keys) + [k for k in overrides.keys() if k not in d_keys]
         o_keys = [k for k in rd_o.fields.keys() if k not in _SYNTHETIC_READER_KEYS]
-        if o_keys != d_keys:
-            missing = set(d_keys) - set(o_keys)
-            extra = set(o_keys) - set(d_keys)
+        if o_keys != expected_keys:
+            missing = set(expected_keys) - set(o_keys)
+            extra = set(o_keys) - set(expected_keys)
             raise AssertionError(
                 f"KV metadata keys/order mismatch! missing={sorted(missing)[:5]} extra={sorted(extra)[:5]}"
             )
-        for k in d_keys:
-            sig_d = _kv_field_signature(rd_d.fields[k])
-            sig_o = _kv_field_signature(rd_o.fields[k])
-            if sig_o != sig_d:
-                raise AssertionError(f"KV metadata value/type mismatch on key {k!r}: out={sig_o} vs donor={sig_d}")
+        for k in expected_keys:
+            if k in overrides:
+                got = _read_gguf_kv_value(rd_o, k)
+                exp = list(overrides[k]) if isinstance(overrides[k], tuple) else overrides[k]
+                if got != exp:
+                    raise AssertionError(f"KV override mismatch on {k!r}: got={got!r} expected={exp!r}")
+            else:
+                sig_d = _kv_field_signature(rd_d.fields[k])
+                sig_o = _kv_field_signature(rd_o.fields[k])
+                if sig_o != sig_d:
+                    raise AssertionError(f"KV metadata value/type mismatch on key {k!r}: out={sig_o} vs donor={sig_d}")
 
         alignment = _read_gguf_alignment(rd_d)
         out_alignment = _read_gguf_alignment(rd_o)
@@ -634,6 +713,7 @@ def graft_gguf(
     verify: bool = True,
     expected_tensor_count: Optional[int] = None,
     require_graft_diff: bool = True,
+    kv_overrides: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Stream-graft modified tensors & 3D expert slabs from `source_gguf` onto `donor_gguf` (`<2 GB` RAM)."""
     t0 = time.perf_counter()
@@ -664,7 +744,7 @@ def graft_gguf(
         donor_by_name = {t.name: t for t in rd_d.tensors}
 
         writer = gguf.GGUFWriter(str(tmp_out), arch=arch)
-        _copy_all_kv_exact(rd_d, writer)
+        _copy_all_kv_exact(rd_d, writer, kv_overrides=kv_overrides)
 
         # Register tensor info in exact donor order
         for op in plan.ops:
@@ -755,9 +835,149 @@ def graft_gguf(
             plan=plan,
             expected_tensor_count=expected_tensor_count,
             require_graft_diff=require_graft_diff,
+            kv_overrides=kv_overrides,
         )
         result["verify"] = verify_rep
     return result
+
+
+def restamp_gguf_metadata(
+    src_gguf: Path,
+    dst_gguf: Path,
+    *,
+    kv_overrides: Dict[str, Any],
+    verify: bool = True,
+) -> Dict[str, Any]:
+    """Losslessly re-stamp ONLY GGUF KV header metadata, preserving 100.000% of tensor payload bytes.
+
+    Safe for in-place updates (`src_gguf == dst_gguf`): writes to `.tmp`, runs full cryptographic
+    per-tensor + full-payload SHA-256 verification against the original file, and atomically replaces
+    `dst_gguf` only after every single tensor byte and alignment check passes.
+    """
+    t0 = time.perf_counter()
+    src_gguf = Path(src_gguf)
+    dst_gguf = Path(dst_gguf)
+    dst_gguf.parent.mkdir(parents=True, exist_ok=True)
+    tmp_out = dst_gguf.with_suffix(dst_gguf.suffix + ".restamp.tmp")
+
+    overrides = dict(kv_overrides)
+    if not overrides:
+        raise ValueError("restamp_gguf_metadata requires at least one KV override")
+
+    rd_s = gguf.GGUFReader(str(src_gguf), mode="r")
+    try:
+        arch = _read_gguf_string(rd_s, "general.architecture", "qwen4exp")
+        writer = gguf.GGUFWriter(str(tmp_out), arch=arch)
+        _copy_all_kv_exact(rd_s, writer, kv_overrides=overrides)
+        for t in rd_s.tensors:
+            writer.add_tensor_info(
+                t.name,
+                tuple(int(x) for x in t.data.shape),
+                t.data.dtype,
+                int(t.data.nbytes),
+                raw_dtype=t.tensor_type,
+            )
+        writer.write_header_to_file()
+        writer.write_kv_data_to_file()
+        writer.write_ti_data_to_file()
+        for idx, t in enumerate(rd_s.tensors, 1):
+            writer.write_tensor_data(_tensor_flat_u8(t))
+            if idx % 300 == 0 or idx == len(rd_s.tensors):
+                print(
+                    f"  [Restamp] copied {idx}/{len(rd_s.tensors)} tensors ({time.perf_counter() - t0:.1f}s)...",
+                    flush=True,
+                )
+        writer.close()
+
+        verify_info: Dict[str, Any] = {}
+        if verify:
+            rd_o = gguf.GGUFReader(str(tmp_out), mode="r")
+            try:
+                alignment = _read_gguf_alignment(rd_s)
+                out_alignment = _read_gguf_alignment(rd_o)
+                if out_alignment != alignment:
+                    raise AssertionError(f"Alignment mismatch: out={out_alignment} vs src={alignment}")
+                if int(rd_o.data_offset) % alignment != 0:
+                    raise AssertionError(f"Output data_offset {rd_o.data_offset} not aligned to {alignment}")
+
+                s_keys = [k for k in rd_s.fields.keys() if k not in _SYNTHETIC_READER_KEYS]
+                exp_keys = list(s_keys) + [k for k in overrides.keys() if k not in s_keys]
+                o_keys = [k for k in rd_o.fields.keys() if k not in _SYNTHETIC_READER_KEYS]
+                if o_keys != exp_keys:
+                    raise AssertionError("KV key/order mismatch after restamp!")
+                for k in exp_keys:
+                    if k in overrides:
+                        got = _read_gguf_kv_value(rd_o, k)
+                        exp = list(overrides[k]) if isinstance(overrides[k], tuple) else overrides[k]
+                        if got != exp:
+                            raise AssertionError(f"KV override mismatch on {k!r}: got={got!r} exp={exp!r}")
+                    else:
+                        if _kv_field_signature(rd_o.fields[k]) != _kv_field_signature(rd_s.fields[k]):
+                            raise AssertionError(f"Unintended KV mutation on key {k!r}!")
+
+                if len(rd_o.tensors) != len(rd_s.tensors):
+                    raise AssertionError(f"Tensor count mismatch: {len(rd_o.tensors)} vs {len(rd_s.tensors)}")
+
+                h_src_all = hashlib.sha256()
+                h_out_all = hashlib.sha256()
+                total_payload_bytes = 0
+                for ts, to in zip(rd_s.tensors, rd_o.tensors):
+                    if ts.name != to.name or ts.tensor_type != to.tensor_type or tuple(int(x) for x in ts.shape) != tuple(int(x) for x in to.shape):
+                        raise AssertionError(f"Tensor metadata mismatch on {ts.name!r} vs {to.name!r}")
+                    if int(to.data_offset) % alignment != 0:
+                        raise AssertionError(f"Tensor {to.name!r} data_offset {to.data_offset} not aligned to {alignment}")
+                    bs = _tensor_flat_u8(ts)
+                    bo = _tensor_flat_u8(to)
+                    if int(bs.nbytes) != int(bo.nbytes) or _sha256_bytes(bs) != _sha256_bytes(bo):
+                        raise AssertionError(f"Tensor payload SHA-256 mismatch on {ts.name!r}!")
+                    h_src_all.update(memoryview(bs))
+                    h_out_all.update(memoryview(bo))
+                    total_payload_bytes += int(bs.nbytes)
+
+                assert h_src_all.hexdigest() == h_out_all.hexdigest()
+                verify_info = {
+                    "passed": True,
+                    "tensor_count": len(rd_o.tensors),
+                    "alignment": alignment,
+                    "alignment_violations": 0,
+                    "kv_keys_total": len(o_keys),
+                    "kv_keys_overridden": sorted(overrides.keys()),
+                    "kv_keys_preserved_exact": len(o_keys) - len(overrides),
+                    "tensor_payload_bytes": total_payload_bytes,
+                    "tensor_payload_sha256": h_out_all.hexdigest(),
+                    "tensor_payload_bit_identical": True,
+                }
+            finally:
+                _close_gguf_reader(rd_o)
+    finally:
+        _close_gguf_reader(rd_s)
+
+    os.replace(tmp_out, dst_gguf)
+
+    # Full-file SHA-256 of final restamped file
+    h_file = hashlib.sha256()
+    with dst_gguf.open("rb") as fh:
+        while chunk := fh.read(16 * 1024 * 1024):
+            h_file.update(chunk)
+    file_sha = h_file.hexdigest()
+    file_bytes = dst_gguf.stat().st_size
+
+    rep = {
+        "out_gguf": str(dst_gguf),
+        "file_bytes": file_bytes,
+        "file_gib": round(file_bytes / (1024 ** 3), 4),
+        "file_sha256": file_sha,
+        "kv_overrides": overrides,
+        "verify": verify_info,
+        "wall_sec": round(time.perf_counter() - t0, 2),
+    }
+    print(
+        f"[RESTAMP OK] {dst_gguf.name} ({file_bytes:,} B = {rep['file_gib']:.4f} GiB) | "
+        f"file_sha256={file_sha[:16]}... | payload_sha256={verify_info.get('tensor_payload_sha256','')[:16]}... "
+        f"(100.000% bit-identical) in {rep['wall_sec']}s",
+        flush=True,
+    )
+    return rep
 
 
 def build_donor_matched_quant_flags(
@@ -999,6 +1219,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--allow-zero-diff", action="store_true", help="Disable non-zero diff check in verify_graft()")
     ap.add_argument("--skip-verify", action="store_true", help="Skip cryptographic post-write SHA-256 verification")
     ap.add_argument("--report-json", type=Path, default=None, help="Optional JSON path for graft/verification report")
+    ap.add_argument("--model-name", type=str, default=None, help="Override general.name in output GGUF KV metadata")
+    ap.add_argument("--quantized-by", type=str, default="AntonDziuin", help="Override general.quantized_by (pass empty string to keep donor)")
+    ap.add_argument("--repo-url", type=str, default=None, help="Override general.repo_url in output GGUF KV metadata")
+    ap.add_argument("--tags", type=str, nargs="*", default=None, help="Override general.tags (comma-separated or repeated)")
+    ap.add_argument("--restamp-only", action="store_true", help="Losslessly re-stamp KV metadata on --donor-gguf -> --out-gguf without modifying tensor payloads")
     args = ap.parse_args(argv)
 
     if args.inspect_donor:
@@ -1009,8 +1234,30 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             args.report_json.write_text(json.dumps(info, indent=2), encoding="utf-8")
         return 0
 
+    parsed_tags = _parse_extra_patterns(args.tags) if args.tags is not None else None
+    kv_overrides = build_kv_overrides(
+        model_name=args.model_name,
+        quantized_by=args.quantized_by if args.quantized_by else None,
+        repo_url=args.repo_url,
+        tags=parsed_tags,
+    )
+
+    if args.restamp_only:
+        if args.out_gguf is None:
+            ap.error("--out-gguf is required with --restamp-only")
+        rep = restamp_gguf_metadata(
+            src_gguf=args.donor_gguf,
+            dst_gguf=args.out_gguf,
+            kv_overrides=kv_overrides,
+            verify=not args.skip_verify,
+        )
+        if args.report_json is not None:
+            args.report_json.parent.mkdir(parents=True, exist_ok=True)
+            args.report_json.write_text(json.dumps(rep, indent=2), encoding="utf-8")
+        return 0
+
     if args.source_gguf is None or args.out_gguf is None:
-        ap.error("--source-gguf and --out-gguf are required unless --inspect-donor is set")
+        ap.error("--source-gguf and --out-gguf are required unless --inspect-donor or --restamp-only is set")
 
     rep = graft_gguf(
         donor_gguf=args.donor_gguf,
@@ -1026,6 +1273,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         verify=not args.skip_verify,
         expected_tensor_count=args.expected_tensor_count,
         require_graft_diff=not args.allow_zero_diff,
+        kv_overrides=kv_overrides or None,
     )
     if args.report_json is not None:
         args.report_json.parent.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,7 @@
 """
-Session S3 Verifiable RL Reward Suite & Prompt Pool for Qwen3.8-27B GDN-SAPO.
+Verifiable RL Reward Suite & Prompt Pool for Qwen4-35B-A3B GDN-SAPO RLVR.
 
-Implements the exact public API consumed by `qwen27b_upgrade/run_s3_gdn_sapo.py`:
+Implements the public verifier API consumed by `src/qwen4_rlvr_v2.py` and `src/run_qwen4_gdn_sapo.py`:
   1. `build_s3_prompt_pool(n_if=400, n_math=600, n_code=400, seed=42, exclude_ifbench_test=True)`
   2. `apply_dre_think_edit(raw_text, domain, passed, min_saved_chars=200)`
   3. `score_rollout(item, raw_text, completion_tokens, l_max=2048, l_cache=512, overlong_lambda=0.5)`

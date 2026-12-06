@@ -1,15 +1,10 @@
 """
-Canonical P0 Full-Benchmark Evaluation Runner for Qwen3.8-27B GGUF Builds.
+Canonical Full-Benchmark Evaluation Runner for Qwen4-35B-A3B GGUF Builds.
 
-Eliminates all small-slice / RNG-mismatch confounds from earlier scripts by evaluating
-the FULL canonical test sets in deterministic order:
-  1. GPQA Diamond (full 198 questions)  — Think ON, T=0.6, max_tokens=16384
-  2. HumanEval+   (full 164 tasks)      — Think ON, T=0.6, max_tokens=4096 (import & helper preserving!)
-  3. IFBench      (full 294 prompts)    — Think ON (T=0.6, 16384 cap) AND No-Think (T=0.0, 2048 cap)
-
-Uses verified safe continuous-batched llama-server flags (#22):
-  - Default fixed per-slot: -ngl 99 -np 16 -c 294912 -b 2048 -ub 512 -fa on -ctk q8_0 -ctv q8_0
-  - Optional --kvu dynamic: -ngl 99 -np 16 -c 163840 -kvu -b 2048 -ub 512 -fa on -ctk q8_0 -ctv q8_0
+Evaluates the FULL canonical test sets in deterministic order:
+  1. GPQA Diamond (full 198 questions)  — Think ON, max_tokens=16384
+  2. HumanEval+   (full 164 tasks)      — Think ON, max_tokens=4096 (import & helper preserving)
+  3. IFBench      (full 300 prompts)    — Think ON (16384 cap) AND No-Think (T=0.0, 2048 cap)
 
 Features:
   - ThreadPoolExecutor(max_workers=np) continuous batching
@@ -18,10 +13,11 @@ Features:
   - Supports single (--model + --name) or multi-model (--models name1=path1 name2=path2) runs
 
 Example:
-  python qwen27b_upgrade/run_p0_full_eval.py \
+  python src/run_p0_full_eval.py \
       --model ./models/Qwen4-35B-A3B-GDN-SAPO-v2-UD-Graft-13.88GiB-00001-of-00002.gguf \
-      --name RCOv3_11.2G \
-      --out-dir ./results/evals \
+      --name Qwen4_Improved_v2_UD_Graft_13.88G \
+      --out-dir ./eval_out \
+      --prompt-format qwen4 --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0 \
       --benchmarks gpqa,humaneval,ifbench
 """
 

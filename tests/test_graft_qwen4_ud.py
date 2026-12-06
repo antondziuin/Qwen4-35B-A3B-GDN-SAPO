@@ -429,6 +429,51 @@ class TestGraftQwen4UD(unittest.TestCase):
             self.assertIn("IQ3_XXS", joined)
             self.assertLess(len(joined), 2500)
 
+    def test_kv_overrides_and_lossless_restamp(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            donor_p, source_p, _d, _s = _build_donor_and_source_pair(tdir, alignment=32)
+            out_p = tdir / "out_meta-00001-of-00002.gguf"
+            ov = gr.build_kv_overrides(
+                model_name="Qwen4-Test-Graft",
+                quantized_by="AntonDziuin",
+                repo_url="https://huggingface.co/AntonDziuin/Qwen4-Test",
+                tags=["qwen4", "gdn-sapo", "ud-graft"],
+            )
+            rep = gr.graft_gguf(
+                donor_gguf=donor_p,
+                source_gguf=source_p,
+                out_gguf=out_p,
+                preset="gdn_only",
+                shrink_blk40=True,
+                verify=True,
+                kv_overrides=ov,
+            )
+            self.assertTrue(rep["verify"]["passed"])
+
+            # Now test in-place lossless restamp with new model_name & tags
+            ov2 = gr.build_kv_overrides(
+                model_name="Qwen4-Test-Restamped",
+                quantized_by="AntonDziuin",
+                repo_url="https://huggingface.co/AntonDziuin/Qwen4-Test-2",
+                tags=["qwen4", "restamped"],
+            )
+            rs = gr.restamp_gguf_metadata(out_p, out_p, kv_overrides=ov2, verify=True)
+            self.assertTrue(rs["verify"]["passed"])
+            self.assertTrue(rs["verify"]["tensor_payload_bit_identical"])
+            self.assertEqual(rs["verify"]["alignment_violations"], 0)
+
+            rd = gguf.GGUFReader(str(out_p), mode="r")
+            try:
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.name"), "Qwen4-Test-Restamped")
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.quantized_by"), "AntonDziuin")
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.repo_url"), "https://huggingface.co/AntonDziuin/Qwen4-Test-2")
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.tags"), ["qwen4", "restamped"])
+                # Untouched donor keys remain preserved verbatim
+                self.assertEqual(gr._read_gguf_kv_value(rd, "custom.empty_note"), "")
+            finally:
+                gr._close_gguf_reader(rd)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

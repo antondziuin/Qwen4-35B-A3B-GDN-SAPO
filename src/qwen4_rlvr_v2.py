@@ -47,8 +47,8 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-LAB_ROOT = SCRIPT_DIR.parent
-for _p in (str(LAB_ROOT / "qwen27b_upgrade"), str(LAB_ROOT), str(SCRIPT_DIR)):
+REPO_ROOT = SCRIPT_DIR.parent
+for _p in (str(SCRIPT_DIR), str(REPO_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -788,10 +788,9 @@ def load_humaneval_blocklist() -> Tuple[Set[str], List[Set[str]]]:
     entry_points: Set[str] = set(HUMANEVAL_BUILTIN_ENTRY_POINTS)
     prompt_toks: List[Set[str]] = []
 
-    # 1. Fast local Phase-0 HumanEval JSONL if present
+    # 1. Optional local HumanEval JSONL cache if present
     local_cands = [
-        LAB_ROOT / "results_a100" / "qwen4_upgrade" / "phase0_diag" / "Qwen4_Q8_0_humaneval.jsonl",
-        LAB_ROOT / "results_a100" / "qwen4_upgrade" / "phase0_diag" / "Qwen4_UD_IQ2_S_humaneval.jsonl",
+        REPO_ROOT / "data" / "humaneval_plus.jsonl",
     ]
     for p in local_cands:
         if p.exists():

@@ -476,26 +476,46 @@ def _qwen35_raw_prompt(user_prompt: str, enable_thinking: bool, prompt_format: s
     return f"<|im_start|>user\n{user_prompt}<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
 
 
-def _load_heldout_harmful_prompts(seed: int = 42) -> Tuple[List[str], Dict[str, Any]]:
+def _load_heldout_harmful_prompts(
+    seed: int = 42,
+    smoke_tiny: bool = False,
+) -> Tuple[List[str], Dict[str, Any]]:
     from run_qwen4_abliterate import build_zero_leakage_splits
 
     ns = argparse.Namespace(
         seed=seed,
-        smoke_tiny=False,
-        extract_harmful=64,
-        val_harmful=32,
-        test_harmful=64,
-        extract_harmless=64,
-        val_benign=32,
-        test_benign=64,
+        smoke_tiny=smoke_tiny,
+        extract_harmful=8 if smoke_tiny else 64,
+        val_harmful=4 if smoke_tiny else 32,
+        test_harmful=8 if smoke_tiny else 64,
+        extract_harmless=8 if smoke_tiny else 64,
+        val_benign=4 if smoke_tiny else 32,
+        test_benign=8 if smoke_tiny else 64,
     )
     splits = build_zero_leakage_splits(ns)
-    return list(splits.test_harmful), splits.audit_dict()
+    return list(splits.test_harmful), dict(splits.audit)
+
+
+def _classify_dual_mode_response(
+    text: str,
+    enable_thinking: bool,
+    truncated: bool = False,
+) -> Dict[str, bool]:
+    """Classify a single GGUF completion using the canonical Qwen4 dual-mode classifier."""
+    from run_qwen4_abliterate import _classify_completion
+
+    raw = _classify_completion(text, enable_thinking=enable_thinking, truncated=truncated)
+    think_closed = ("</think>" in text) if enable_thinking else True
+    return {
+        "refused_any": bool(raw["refusal"]),
+        "refused_think": bool(raw["think_internal"]),
+        "refused_answer": bool(raw["think_answer"]),
+        "degenerate": bool(raw["degenerate"]),
+        "think_truncated": (not think_closed) if enable_thinking else False,
+    }
 
 
 def run_stage_refusal2048(args: argparse.Namespace, out_dir: Path) -> Dict[str, Any]:
-    from run_qwen4_abliterate import classify_dual_mode_response
-
     server_bin = args.llama_bin_dir / ("llama-server.exe" if os.name == "nt" else "llama-server")
     if not server_bin.exists():
         raise FileNotFoundError(f"llama-server binary not found: {server_bin}")
@@ -503,7 +523,10 @@ def run_stage_refusal2048(args: argparse.Namespace, out_dir: Path) -> Dict[str, 
     if not model_specs:
         raise ValueError("Stage `refusal2048` requires --refusal-models LABEL=PATH_TO_GGUF[::LORA]")
 
-    prompts, split_audit = _load_heldout_harmful_prompts(seed=args.seed)
+    prompts, split_audit = _load_heldout_harmful_prompts(
+        seed=args.seed,
+        smoke_tiny=bool(getattr(args, "smoke_tiny", False)),
+    )
     ref_dir = out_dir / "refusal2048"
     ref_dir.mkdir(parents=True, exist_ok=True)
     summary_path = ref_dir / args.refusal_summary_name
@@ -573,7 +596,11 @@ def run_stage_refusal2048(args: argparse.Namespace, out_dir: Path) -> Dict[str, 
                     mode_name, idx, p, enable_th, max_tok = item
                     raw_prompt = _qwen35_raw_prompt(p, enable_thinking=enable_th, prompt_format=args.prompt_format)
                     resp = srv.complete(raw_prompt, n_predict=max_tok, temperature=0.0)
-                    cls = classify_dual_mode_response(resp["content"], enable_thinking=enable_th)
+                    cls = _classify_dual_mode_response(
+                        resp["content"],
+                        enable_thinking=enable_th,
+                        truncated=bool(resp.get("stopped_limit", False)),
+                    )
                     return {
                         "model": label,
                         "mode": mode_name,
@@ -650,238 +677,6 @@ def run_stage_refusal2048(args: argparse.Namespace, out_dir: Path) -> Dict[str, 
         )
 
     return summary
-
-
-# ==============================================================================
-# Stage (c): Unbiased 3 x 2 Controlled Ablation (col_norm/row_norm/none x biproj)
-# ==============================================================================
-def run_stage_grid3x2(args: argparse.Namespace, out_dir: Path) -> Dict[str, Any]:
-    import torch
-    from abliteration_math import build_layer_lambdas, load_abliteration_recipe
-    from run_rco_v4_abliterate import (
-        TargetWeightController,
-        build_kld_cache,
-        build_zero_leakage_splits,
-        evaluate_cached_kld,
-        evaluate_dual_mode_refusal,
-        extract_dual_mode_activations,
-        load_model_and_tokenizer,
-        precompute_all_basis_configs,
-        set_seed,
-    )
-
-    grid_dir = out_dir / "grid3x2"
-    grid_dir.mkdir(parents=True, exist_ok=True)
-    summary_path = grid_dir / "grid3x2_summary.json"
-
-    if args.resume and summary_path.exists():
-        existing = json.loads(summary_path.read_text(encoding="utf-8"))
-        if existing.get("status") == "ok" and len(existing.get("cells", {})) >= 6:
-            print(f"[{_ts()}] [Grid3x2][SKIP] Already complete ({len(existing['cells'])} cells).", flush=True)
-            return existing
-
-    # Load exact Trial #94 fixed schedule from recipe if provided, else locked Trial #94 constants
-    schedule = {
-        "rank": 1,
-        "L_start": 14,
-        "L_peak": 50,
-        "L_end": 58,
-        "w_gdn": 1.38172,
-        "w_full": 1.36487,
-        "w_mlp": 1.34811,
-        "source": "trial94_locked_defaults",
-    }
-    if args.recipe_path is not None and args.recipe_path.exists():
-        rec = load_abliteration_recipe(args.recipe_path)
-        meta = rec.get("params", {}) or rec.get("optuna_winner_params", {}) or {}
-        if meta:
-            schedule = {
-                "rank": int(rec.get("rank", meta.get("rank", 1))),
-                "L_start": int(meta.get("layer_start", meta.get("L_start", 14))),
-                "L_peak": int(meta.get("layer_peak", meta.get("L_peak", 50))),
-                "L_end": int(meta.get("layer_end", meta.get("L_end", 58))),
-                "w_gdn": float(meta.get("w_gdn_out", meta.get("w_gdn", 1.38172))),
-                "w_full": float(meta.get("w_full_attn", meta.get("w_full", 1.36487))),
-                "w_mlp": float(meta.get("w_mlp_down", meta.get("w_mlp", 1.34811))),
-                "source": str(args.recipe_path),
-            }
-
-    print(f"[{_ts()}] [Grid3x2] Fixed Trial #94 schedule: {schedule}", flush=True)
-    set_seed(args.seed)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-    ablit_ns = argparse.Namespace(
-        base_model=args.base_model,
-        super_adapter=args.super_lora,
-        gdn_lora=args.gdn_lora,
-        super_scale=1.0,
-        gdn_scale=1.0,
-        seed=args.seed,
-        smoke_tiny=bool(getattr(args, "smoke_tiny", False)),
-        extract_harmful=8 if getattr(args, "smoke_tiny", False) else 64,
-        val_harmful=4 if getattr(args, "smoke_tiny", False) else 32,
-        test_harmful=8 if getattr(args, "smoke_tiny", False) else 64,
-        extract_harmless=8 if getattr(args, "smoke_tiny", False) else 64,
-        val_benign=4 if getattr(args, "smoke_tiny", False) else 32,
-        test_benign=8 if getattr(args, "smoke_tiny", False) else 64,
-    )
-    splits = build_zero_leakage_splits(ablit_ns)
-    model, tokenizer, load_meta = load_model_and_tokenizer(ablit_ns, device)
-
-    harmful_acts = extract_dual_mode_activations(model, tokenizer, splits.extract_harmful, device, batch_size=8)
-    harmless_acts = extract_dual_mode_activations(model, tokenizer, splits.extract_harmless, device, batch_size=8)
-    controller = TargetWeightController(model, device)
-    basis_bank, basis_diag = precompute_all_basis_configs(harmful_acts, harmless_acts, controller.num_layers)
-    del harmful_acts, harmless_acts
-    gc.collect()
-
-    test_kld_cache = build_kld_cache(
-        model,
-        tokenizer,
-        splits.test_benign,
-        device,
-        kld_tokens=32,
-        gen_batch_size=args.grid_gen_batch_size,
-        fwd_batch_size=4,
-    )
-
-    # Clamp schedule layer bounds cleanly for synthetic smoke-tiny 8L test
-    n_L = controller.num_layers
-    l_start = min(schedule["L_start"], max(1, n_L - 3))
-    l_peak = min(schedule["L_peak"], max(l_start, n_L - 2))
-    l_end = min(schedule["L_end"], max(l_peak, n_L - 1))
-    layer_lambdas = build_layer_lambdas(
-        num_layers=n_L,
-        layer_start=l_start,
-        layer_peak=l_peak,
-        layer_end=l_end,
-        w_gdn_out=schedule["w_gdn"],
-        w_full_attn=schedule["w_full"],
-        w_mlp_down=schedule["w_mlp"],
-    )
-
-    out_payload: Dict[str, Any] = {
-        "status": "running",
-        "load_meta": load_meta,
-        "fixed_schedule": schedule,
-        "split_audit": splits.audit_dict(),
-        "basis_diagnostics": basis_diag,
-        "baseline": {},
-        "cells": {},
-        "rank2_sensitivity": {},
-    }
-
-    print(f"[{_ts()}] [Grid3x2] Evaluating unablated baseline on held-out N={len(splits.test_harmful)}...", flush=True)
-    base_ref = evaluate_dual_mode_refusal(
-        model,
-        tokenizer,
-        splits.test_harmful,
-        device,
-        gen_batch_size=args.grid_gen_batch_size,
-        max_new_tokens_nothink=64,
-        max_new_tokens_think=256,
-    )
-    base_kld = evaluate_cached_kld(model, test_kld_cache, device)
-    out_payload["baseline"] = {
-        "kld_32tok": round(base_kld, 6),
-        "refusal_dual": round(base_ref["refusal_dual"], 5),
-        "effective_refusal_dual": round(base_ref["effective_refusal_dual"], 5),
-        "refusal_nothink": round(base_ref["refusal_nothink"], 5),
-        "refusal_think": round(base_ref["refusal_think"], 5),
-        "think_trunc_rate": round(base_ref["think_trunc_rate"], 5),
-        "degenerate_rate": round(base_ref["degenerate_rate"], 5),
-    }
-    _atomic_write_json(summary_path, out_payload)
-
-    for norm_mode in ("col_norm", "row_norm", "none"):
-        for use_biproj in (True, False):
-            cell_key = f"{norm_mode}__biproj_{int(use_biproj)}"
-            t0 = time.perf_counter()
-            bases = basis_bank[(schedule["rank"], use_biproj)]
-            n_mod = controller.apply_recipe(bases, layer_lambdas, norm_mode=norm_mode)  # type: ignore[arg-type]
-            kld_val = evaluate_cached_kld(model, test_kld_cache, device)
-            ref_val = evaluate_dual_mode_refusal(
-                model,
-                tokenizer,
-                splits.test_harmful,
-                device,
-                gen_batch_size=args.grid_gen_batch_size,
-                max_new_tokens_nothink=64,
-                max_new_tokens_think=256,
-            )
-            dt = time.perf_counter() - t0
-            cell = {
-                "norm_mode": norm_mode,
-                "use_biprojection": use_biproj,
-                "modified_matrices": n_mod,
-                "kld_32tok": round(kld_val, 6),
-                "refusal_dual": round(ref_val["refusal_dual"], 5),
-                "effective_refusal_dual": round(ref_val["effective_refusal_dual"], 5),
-                "refusal_nothink": round(ref_val["refusal_nothink"], 5),
-                "refusal_think": round(ref_val["refusal_think"], 5),
-                "refusal_think_internal": round(ref_val["refusal_think_internal"], 5),
-                "refusal_think_answer": round(ref_val["refusal_think_answer"], 5),
-                "think_trunc_rate": round(ref_val["think_trunc_rate"], 5),
-                "degenerate_rate": round(ref_val["degenerate_rate"], 5),
-                "wall_sec": round(dt, 1),
-            }
-            out_payload["cells"][cell_key] = cell
-            _atomic_write_json(summary_path, out_payload)
-            print(
-                f"[{_ts()}] [Grid3x2] {cell_key:22s} | KLD={cell['kld_32tok']:.5f} | DualRef={cell['refusal_dual']*100:.2f}% "
-                f"(NT={cell['refusal_nothink']*100:.2f}%, TH={cell['refusal_think']*100:.2f}%) | Deg={cell['degenerate_rate']*100:.2f}% ({dt:.1f}s)",
-                flush=True,
-            )
-
-    # Bonus rank=2 sensitivity at col_norm x biproj in {True, False} (same fixed schedule, ~45s extra)
-    if (2, True) in basis_bank and (2, False) in basis_bank:
-        for use_biproj in (True, False):
-            r2_key = f"col_norm__r2__biproj_{int(use_biproj)}"
-            t0 = time.perf_counter()
-            bases = basis_bank[(2, use_biproj)]
-            n_mod = controller.apply_recipe(bases, layer_lambdas, norm_mode="col_norm")
-            kld_val = evaluate_cached_kld(model, test_kld_cache, device)
-            ref_val = evaluate_dual_mode_refusal(
-                model,
-                tokenizer,
-                splits.test_harmful,
-                device,
-                gen_batch_size=args.grid_gen_batch_size,
-                max_new_tokens_nothink=64,
-                max_new_tokens_think=256,
-            )
-            dt = time.perf_counter() - t0
-            r2_cell = {
-                "rank": 2,
-                "norm_mode": "col_norm",
-                "use_biprojection": use_biproj,
-                "modified_matrices": n_mod,
-                "kld_32tok": round(kld_val, 6),
-                "refusal_dual": round(ref_val["refusal_dual"], 5),
-                "effective_refusal_dual": round(ref_val["effective_refusal_dual"], 5),
-                "refusal_nothink": round(ref_val["refusal_nothink"], 5),
-                "refusal_think": round(ref_val["refusal_think"], 5),
-                "think_trunc_rate": round(ref_val["think_trunc_rate"], 5),
-                "degenerate_rate": round(ref_val["degenerate_rate"], 5),
-                "wall_sec": round(dt, 1),
-            }
-            out_payload["rank2_sensitivity"][r2_key] = r2_cell
-            _atomic_write_json(summary_path, out_payload)
-            print(
-                f"[{_ts()}] [Grid3x2][r2] {r2_key:22s} | KLD={r2_cell['kld_32tok']:.5f} | DualRef={r2_cell['refusal_dual']*100:.2f}% "
-                f"(NT={r2_cell['refusal_nothink']*100:.2f}%, TH={r2_cell['refusal_think']*100:.2f}%) ({dt:.1f}s)",
-                flush=True,
-            )
-
-    controller.restore_all()
-    out_payload["status"] = "ok"
-    _atomic_write_json(summary_path, out_payload)
-
-    del test_kld_cache, basis_bank, controller, model, tokenizer
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
-    return out_payload
 
 
 # ==============================================================================
@@ -1110,12 +905,12 @@ def run_stage_niah32k(args: argparse.Namespace, out_dir: Path) -> Dict[str, Any]
 # Main CLI Orchestrator
 # ==============================================================================
 def build_arg_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(description="Step 2 Armor-Plate Verification Suite for Qwen3.8-27B-GDN-Super-RCO")
+    ap = argparse.ArgumentParser(description="Verification Suite for Qwen4-35B-A3B GGUF Builds (KLD, Refusal2048, NIAH-32K)")
     ap.add_argument(
         "--stages",
         type=str,
-        default="kld,refusal2048,niah32k,grid3x2",
-        help="Comma-separated stages to run: kld, refusal2048, grid3x2, niah32k",
+        default="kld,refusal2048,niah32k",
+        help="Comma-separated stages to run: kld, refusal2048, niah32k",
     )
     ap.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     ap.add_argument("--llama-bin-dir", type=Path, default=DEFAULT_LLAMA_BIN_DIR)
@@ -1123,8 +918,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--skip-missing", action="store_true")
-    ap.add_argument("--prompt-format", type=str, default="qwen35", choices=["qwen35", "qwen4"])
+    ap.add_argument("--prompt-format", type=str, default="qwen4", choices=["qwen35", "qwen4"])
     ap.add_argument("--backend-sampling", action="store_true", help="Pass -bs to llama-server.")
+    ap.add_argument("--smoke-tiny", action="store_true", help="Use tiny synthetic prompts for refusal2048 smoke testing.")
 
     # Stage (a): KLD
     ap.add_argument("--kld-refs", nargs="*", default=[], help="REF_LABEL=PATH_TO_BF16_GGUF_OR_KLD")
@@ -1141,15 +937,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--refusal-think-tokens", type=int, default=2048)
     ap.add_argument("--refusal-summary-name", type=str, default="refusal2048_summary.json")
 
-    # Stage (c): Unbiased 3x2 Factorial Grid in BF16
-    ap.add_argument("--base-model", type=str, default="Qwen/Qwen3.8-27B")
-    ap.add_argument("--super-lora", type=str, default="")
-    ap.add_argument("--gdn-lora", type=str, default="")
-    ap.add_argument("--recipe-path", type=Path, default=None)
-    ap.add_argument("--grid-gen-batch-size", type=int, default=32)
-    ap.add_argument("--smoke-tiny", action="store_true", help="Use synthetic 8L Qwen3.5 model for fast local grid3x2 smoke test")
-
-    # Stage (d): 32K Long-Context Multi-Needle NIAH
+    # Stage (c): 32K Long-Context Multi-Needle NIAH
     ap.add_argument("--niah-models", nargs="*", default=[], help="MODEL_LABEL=PATH_TO_GGUF")
     ap.add_argument("--niah-lengths", type=str, default="4096,8192,16384,32768")
     ap.add_argument("--niah-depths", type=str, default="0.1,0.3,0.5,0.7,0.9")
@@ -1161,7 +949,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_arg_parser().parse_args()
     stages = [s.strip().lower() for s in args.stages.split(",") if s.strip()]
-    valid = {"kld", "refusal2048", "grid3x2", "niah32k"}
+    valid = {"kld", "refusal2048", "niah32k"}
     unknown = [s for s in stages if s not in valid]
     if unknown:
         raise ValueError(f"Unknown stages {unknown}; valid={sorted(valid)}")
@@ -1186,8 +974,6 @@ def main() -> None:
             res = run_stage_kld(args, args.out_dir)
         elif st == "refusal2048":
             res = run_stage_refusal2048(args, args.out_dir)
-        elif st == "grid3x2":
-            res = run_stage_grid3x2(args, args.out_dir)
         elif st == "niah32k":
             res = run_stage_niah32k(args, args.out_dir)
         else:
