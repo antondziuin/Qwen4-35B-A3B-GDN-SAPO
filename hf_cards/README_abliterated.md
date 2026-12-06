@@ -21,7 +21,6 @@ tags:
 - sapo
 - abliterated
 - uncensored
-- not-for-all-audiences
 - surgical-graft
 - 16gb-vram
 datasets:
