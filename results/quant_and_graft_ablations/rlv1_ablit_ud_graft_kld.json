@@ -1,0 +1,35 @@
+{
+  "dataset": "wiki.test.raw",
+  "ctx": 512,
+  "chunks": 100,
+  "references": {
+    "Qwen4_Q8_0": {
+      "ref_source": "ref_Qwen4_Q8_0_c512_n100.kld",
+      "kld_base": "ref_Qwen4_Q8_0_c512_n100.kld",
+      "models": {
+        "RLv1_Ablit_UD_Graft_13.88G": {
+          "ppl": 7.521496,
+          "ppl_stderr": 0.123509,
+          "ppl_base": 7.650708,
+          "ppl_base_stderr": 0.129811,
+          "ppl_ratio": 0.983111,
+          "ppl_ratio_stderr": 0.004335,
+          "ppl_diff": -0.129212,
+          "ppl_diff_stderr": 0.033788,
+          "mean_kld": 0.146853,
+          "mean_kld_stderr": 0.002084,
+          "max_kld": 11.073575,
+          "kld_p99": 1.532964,
+          "kld_median": 0.058619,
+          "top1_agreement_pct": 84.341,
+          "top1_agreement_stderr": 0.228,
+          "delta_ppl_pct": -1.689,
+          "status": "ok",
+          "size_gib": 13.88,
+          "wall_sec": 12.1,
+          "path": "Qwen4-35B-A3B-RLv1-Abliterated-UD-Graft-13.88GiB-00001-of-00002.gguf"
+        }
+      }
+    }
+  }
+}

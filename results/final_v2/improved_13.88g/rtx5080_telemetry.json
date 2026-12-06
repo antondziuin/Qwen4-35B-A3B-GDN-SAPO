@@ -1,0 +1,26 @@
+{
+  "model": "Qwen4-35B-A3B-GDN-SAPO-v2-UD-Graft-13.88GiB-00001-of-00002.gguf",
+  "config": {
+    "n_gpu_layers": 99,
+    "ctx_size": 32768,
+    "cache_k": "q8_0",
+    "cache_v": "q8_0",
+    "flash_attn": true,
+    "backend_sampling": true,
+    "special": true,
+    "n_parallel": 1,
+    "ple_placement": "CPU_Mapped (0 MiB VRAM)",
+    "blk40_ignored": true
+  },
+  "gpu": "NVIDIA GeForce RTX 5080",
+  "load_sec": 8.2,
+  "think_decode_tps": 134.23,
+  "nothink_decode_tps": 136.2,
+  "prefill_2k_tps": 2285.0,
+  "net_peak_vram_mib": 14245,
+  "peak_vram_mib": 15647,
+  "doc_retrieval_pass": true,
+  "peak_vram_gib": 15.28,
+  "net_peak_vram_gib": 13.91,
+  "gpu_total_vram_mib": 16303
+}

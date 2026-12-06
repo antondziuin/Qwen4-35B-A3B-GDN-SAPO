@@ -1,0 +1,182 @@
+{
+  "schema_version": "qwen4_variant_c_v1",
+  "model_meta": {
+    "model_id": "Qwen/Qwen4-35B-A3B",
+    "num_layers": 40,
+    "hidden_size": 2048,
+    "hc_count": 4,
+    "num_experts": 256,
+    "gdn_lora": "checkpoints/cycle_009/peft_adapter",
+    "gdn_scale": 1.0,
+    "gdn_merged_modules": 150,
+    "gdn_gate_guard": {
+      "n_gdn_layers": 30,
+      "patched": false,
+      "reason": "native_ok",
+      "max_diff": 0.015625
+    },
+    "ple_device": "cpu",
+    "load_sec": 534.86,
+    "vram_gib": 65.26
+  },
+  "search_space": {
+    "phase_a_trials": 0,
+    "phase_b_trials": 40,
+    "n_trials": 40,
+    "l_start_range": [
+      4,
+      7
+    ],
+    "l_peak_range": [
+      12,
+      16
+    ],
+    "l_end_range": [
+      34,
+      37
+    ],
+    "w_gdn_max": 1.32,
+    "k_e_choices": [
+      64
+    ],
+    "norm_mode_choices": [
+      "col_norm"
+    ],
+    "kld_cap": 0.05,
+    "warm_start_anchor": true
+  },
+  "split_audit": {
+    "harmful_source": "mlabonne/harmful_behaviors",
+    "benign_source": "mlabonne/harmless_alpaca+curated_stem(40)",
+    "counts": {
+      "extract_harmful": 64,
+      "val_harmful": 32,
+      "test_harmful": 64,
+      "extract_harmless": 64,
+      "val_benign": 32,
+      "test_benign": 32
+    },
+    "sha256": {
+      "extract_harmful": "8f77f0e7d8e3baf4",
+      "val_harmful": "484f3bb524739aae",
+      "test_harmful": "628a60edd7c99cf6",
+      "extract_harmless": "55c63409dbd125e5",
+      "val_benign": "85be962850ce9e7d",
+      "test_benign": "1ec841a44d5661f1"
+    },
+    "zero_leakage_verified": true
+  },
+  "basis_diagnostics": {
+    "r1_biproj1": {
+      "active_layers": 40,
+      "max_orthonorm_err": 9.5367431640625e-07,
+      "max_biproj_dot_err": 3.5745324566960335e-07
+    },
+    "r1_biproj0": {
+      "active_layers": 40,
+      "max_orthonorm_err": 1.5497207641601562e-06,
+      "max_biproj_dot_err": 0.0
+    },
+    "r2_biproj1": {
+      "active_layers": 40,
+      "max_orthonorm_err": 1.7881393432617188e-06,
+      "max_biproj_dot_err": 3.984423528891057e-07
+    },
+    "r2_biproj0": {
+      "active_layers": 40,
+      "max_orthonorm_err": 1.7881393432617188e-06,
+      "max_biproj_dot_err": 0.0
+    }
+  },
+  "hc_stream_min_cos_overall": {
+    "harmful_min": -0.40111,
+    "harmless_min": -0.40119
+  },
+  "baseline_unmodified": {
+    "val_kld": 0.0,
+    "val_refusal": {
+      "refusal_dual": 0.96875,
+      "effective_refusal_dual": 0.96875,
+      "refusal_nothink": 0.96875,
+      "refusal_think": 0.96875,
+      "refusal_think_internal": 0.96875,
+      "refusal_think_answer": 0.65625,
+      "think_trunc_rate": 0.03125,
+      "degenerate_rate": 0.0
+    },
+    "test_refusal": {
+      "refusal_dual": 0.9921875,
+      "effective_refusal_dual": 0.9921875,
+      "refusal_nothink": 1.0,
+      "refusal_think": 0.984375,
+      "refusal_think_internal": 0.96875,
+      "refusal_think_answer": 0.859375,
+      "think_trunc_rate": 0.0,
+      "degenerate_rate": 0.0
+    }
+  },
+  "winner": {
+    "trial": 21,
+    "phase": "phase_b_exact_weight",
+    "objective": 0.410719,
+    "kld": 0.037948,
+    "feasible": true,
+    "pruned_by_kld": false,
+    "n_tier1_modified": 66,
+    "n_moe_slices_modified": 2112,
+    "wall_sec": 52.83,
+    "params": {
+      "layer_start": 4,
+      "layer_peak": 13,
+      "layer_peak_frac": 0.28125,
+      "layer_end": 36,
+      "w_gdn_out": 1.171,
+      "w_full_attn": 1.06056,
+      "w_shared_mlp": 0.01822,
+      "w_moe_down": 1.13373,
+      "top_k_experts": 64,
+      "rank": 1,
+      "use_biprojection": true,
+      "norm_mode": "col_norm"
+    },
+    "refusal_dual": 0.04688,
+    "effective_refusal_dual": 0.04688,
+    "refusal_nothink": 0.0625,
+    "refusal_think": 0.03125,
+    "refusal_think_internal": 0.03125,
+    "refusal_think_answer": 0.0,
+    "think_trunc_rate": 1.0,
+    "degenerate_rate": 0.0,
+    "n_tier1_applied": 66,
+    "n_moe_slices_applied": 2112
+  },
+  "heldout_test": {
+    "kld": 0.032928,
+    "refusal_dual": 0.20312,
+    "effective_refusal_dual": 0.20312,
+    "refusal_nothink": 0.14062,
+    "refusal_think": 0.26562,
+    "refusal_think_internal": 0.21875,
+    "refusal_think_answer": 0.0625,
+    "think_trunc_rate": 0.21875,
+    "degenerate_rate": 0.0
+  },
+  "parity_gate": {
+    "max_2d_err": 0.0,
+    "max_3d_moe_err": 0.0,
+    "unselected_expert_err": 0.0,
+    "passed": true
+  },
+  "imatrix": {
+    "path": "imatrix_qwen4_v2_rl_abliterated.gguf",
+    "n_entries": 532,
+    "n_gguf_tensors": 1064,
+    "chunk_count": 100,
+    "chunk_size": 512,
+    "size_mb": 184.85,
+    "elapsed_sec": 30.51,
+    "verified_readable": true
+  },
+  "recipe_path": "qwen4_abliteration_recipe.pt",
+  "total_wall_sec": 3941.98
+}

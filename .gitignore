@@ -1,0 +1,33 @@
+# Python & Tests
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+
+# Secrets & Environment
+.env
+.env.*
+*.pem
+*.key
+
+# Large Model Artifacts & Scratch
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.kld
+work_qwen4/
+out_qwen4/
+models/
+llama.cpp/
+IFBench/
+data/
+logs/
+*.log

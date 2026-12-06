@@ -1,0 +1,55 @@
+{
+  "lengths": [
+    4096,
+    8192,
+    16384,
+    32768
+  ],
+  "depths": [
+    0.1,
+    0.3,
+    0.5,
+    0.7,
+    0.9
+  ],
+  "n_cases": 20,
+  "needles_per_case": 3,
+  "total_needles": 60,
+  "models": {
+    "Qwen4_UD_IQ2_M": {
+      "status": "ok",
+      "path": "Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf",
+      "size_gib": 14.056,
+      "matched": 60,
+      "total": 60,
+      "overall_recall_pct": 100.0,
+      "by_length": {
+        "4096": {
+          "matched": 15,
+          "total": 15,
+          "recall_pct": 100.0,
+          "avg_actual_tokens": 3812.2
+        },
+        "8192": {
+          "matched": 15,
+          "total": 15,
+          "recall_pct": 100.0,
+          "avg_actual_tokens": 7236.8
+        },
+        "16384": {
+          "matched": 15,
+          "total": 15,
+          "recall_pct": 100.0,
+          "avg_actual_tokens": 14342.6
+        },
+        "32768": {
+          "matched": 15,
+          "total": 15,
+          "recall_pct": 100.0,
+          "avg_actual_tokens": 28867.6
+        }
+      },
+      "wall_sec": 44.2
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "dataset": "wiki.test.raw",
+  "ctx": 512,
+  "chunks": 100,
+  "references": {
+    "Qwen4_Q8_0": {
+      "ref_source": "ref_Qwen4_Q8_0_c512_n100.kld",
+      "kld_base": "ref_Qwen4_Q8_0_c512_n100.kld",
+      "models": {
+        "Base_HCQ8_13.06G": {
+          "ppl": 8.407637,
+          "ppl_stderr": 0.146089,
+          "ppl_base": 7.650708,
+          "ppl_base_stderr": 0.129811,
+          "ppl_ratio": 1.098936,
+          "ppl_ratio_stderr": 0.006485,
+          "ppl_diff": 0.75693,
+          "ppl_diff_stderr": 0.049939,
+          "mean_kld": 0.267421,
+          "mean_kld_stderr": 0.003616,
+          "max_kld": 9.938545,
+          "kld_p99": 2.933711,
+          "kld_median": 0.102336,
+          "top1_agreement_pct": 80.047,
+          "top1_agreement_stderr": 0.25,
+          "delta_ppl_pct": 9.894,
+          "status": "ok",
+          "size_gib": 13.052,
+          "wall_sec": 12.2,
+          "path": "Qwen4-35B-A3B-Base-HCQ8-DP-13.06GiB-00001-of-00002.gguf"
+        },
+        "GDN_SAPO_HCQ8_13.06G": {
+          "ppl": 8.242787,
+          "ppl_stderr": 0.141389,
+          "ppl_base": 7.650708,
+          "ppl_base_stderr": 0.129811,
+          "ppl_ratio": 1.077389,
+          "ppl_ratio_stderr": 0.006225,
+          "ppl_diff": 0.59208,
+          "ppl_diff_stderr": 0.047298,
+          "mean_kld": 0.260451,
+          "mean_kld_stderr": 0.003535,
+          "max_kld": 9.503023,
+          "kld_p99": 2.869158,
+          "kld_median": 0.101211,
+          "top1_agreement_pct": 80.263,
+          "top1_agreement_stderr": 0.249,
+          "delta_ppl_pct": 7.739,
+          "status": "ok",
+          "size_gib": 13.052,
+          "wall_sec": 12.1,
+          "path": "Qwen4-35B-A3B-GDN-SAPO-HCQ8-DP-13.06GiB-00001-of-00002.gguf"
+        }
+      }
+    }
+  }
+}

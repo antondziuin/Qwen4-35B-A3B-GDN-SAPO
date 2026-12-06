@@ -1,0 +1,24 @@
+# Core ML & Quantization
+torch>=2.6.0
+transformers>=4.51.0
+peft>=0.15.0
+accelerate>=1.5.0
+safetensors>=0.5.0
+huggingface-hub>=0.29.0
+datasets>=3.4.0
+gguf>=0.14.0
+numpy>=1.26.0
+optuna>=4.2.0
+
+# Evaluation & Verifiers (IFBench / HumanEval+ / GPQA)
+xgrammar>=0.1.18
+syllapy>=0.7.2
+nltk>=3.9.0
+langdetect>=1.0.9
+immutabledict>=4.2.0
+emoji>=2.14.0
+absl-py>=2.1.0
+
+# Plotting & Testing
+matplotlib>=3.9.0
+pytest>=8.0.0

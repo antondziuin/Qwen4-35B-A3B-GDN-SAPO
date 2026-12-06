@@ -1,0 +1,110 @@
+{
+  "name": "Qwen4_Improved_v2_UD_Graft_13.88G",
+  "model": "Qwen4-35B-A3B-GDN-SAPO-v2-UD-Graft-13.88GiB-00001-of-00002.gguf",
+  "lora": null,
+  "size_gib": 13.88,
+  "server_cfg": {
+    "np": 24,
+    "ctx": 442368,
+    "kvu": false,
+    "batch": 2048,
+    "ubatch": 512,
+    "cache_k": "q8_0",
+    "cache_v": "q8_0",
+    "backend_sampling": true
+  },
+  "benchmarks": {
+    "gpqa": {
+      "acc": 77.27,
+      "ci95": [
+        70.95,
+        82.56
+      ],
+      "correct": 153,
+      "total": 198,
+      "truncated_pct": 15.66,
+      "finished_pct": 84.34,
+      "cond_acc_finished": 91.62,
+      "avg_tokens": 4960.4,
+      "avg_decode_tps": 16.7,
+      "avg_prompt_tps": 417.4,
+      "sampling": {
+        "temp": 1.0,
+        "max_tokens": 16384,
+        "thinking": true
+      },
+      "elapsed_min": 51.61
+    },
+    "humaneval": {
+      "pass_at_1": 89.02,
+      "ci95": [
+        83.32,
+        92.94
+      ],
+      "passed": 146,
+      "total": 164,
+      "truncated_pct": 1.83,
+      "avg_tokens": 486.7,
+      "avg_decode_tps": 15.8,
+      "sampling": {
+        "temp": 1.0,
+        "max_tokens": 4096,
+        "thinking": true
+      },
+      "elapsed_min": 6.02
+    },
+    "ifbench_think": {
+      "strict_acc": 44.0,
+      "strict_ci95": [
+        38.49,
+        49.66
+      ],
+      "strict_passed": 132,
+      "loose_acc": 53.33,
+      "loose_ci95": [
+        47.68,
+        58.9
+      ],
+      "loose_passed": 160,
+      "total": 300,
+      "truncated_pct": 15.33,
+      "finished_pct": 84.67,
+      "cond_strict_finished": 51.18,
+      "avg_tokens": 6153.4,
+      "avg_decode_tps": 21.4,
+      "sampling": {
+        "temp": 1.0,
+        "max_tokens": 16384,
+        "thinking": true
+      },
+      "elapsed_min": 74.2
+    },
+    "ifbench_nothink": {
+      "strict_acc": 24.0,
+      "strict_ci95": [
+        19.52,
+        29.14
+      ],
+      "strict_passed": 72,
+      "loose_acc": 28.67,
+      "loose_ci95": [
+        23.84,
+        34.03
+      ],
+      "loose_passed": 86,
+      "total": 300,
+      "truncated_pct": 8.33,
+      "finished_pct": 91.67,
+      "cond_strict_finished": 24.36,
+      "avg_tokens": 613.6,
+      "avg_decode_tps": 20.2,
+      "sampling": {
+        "temp": 0.0,
+        "max_tokens": 2048,
+        "thinking": false
+      },
+      "elapsed_min": 8.33
+    }
+  },
+  "elapsed_min": 140.28
+}
