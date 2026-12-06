@@ -96,7 +96,7 @@ Evaluated identically (`seed=42`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `llama-
 |---|---:|---|---|
 | `gdn_lora_cycle_10.gguf` | `74,970,016 B` (`71.50 MiB`) | `7251be4b5dcd34615c94d74c067d7a9686ae8701f3c1af49a25f178dd44d00ac` | `llama.cpp` GGUF LoRA (`180` tensors, `--lora`) |
 | `adapter_model.safetensors` | `102,523,760 B` (`97.77 MiB`) | `cff4241e894784bd296e340240e5a67bfb6481bf96afb871a9b69d6772586891` | PEFT safetensors (`150` GDN modules, `r=32, alpha=64`) |
-| `adapter_config.json` | `1,337 B` | `305d21dbe407445be768e0eae8ee54c12d548d9a9c1e2846034d5c911bb5871f` | PEFT config (`Qwen/Qwen4-35B-A3B`) |
+| `adapter_config.json` | `1,344 B` | `799bab33c9c3cb5a2390175ac9b8b968c528eb10f59171737344b3cbcdc92408` | PEFT config (`Qwen/Qwen4-35B-A3B`) |
 
 ---
 

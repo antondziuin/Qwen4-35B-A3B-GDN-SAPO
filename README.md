@@ -110,7 +110,7 @@ model = PeftModel.from_pretrained(base_model, "AntonDziuin/Qwen4-35B-A3B-GDN-SAP
 | `PLE-Q4` Shard-2 (both GGUF repos, Unsloth Apache-2.0) | Both GGUF repos | `11,520,258,240 B` (`10.7291 GiB`) | `419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4` |
 | `gdn_lora_cycle_10.gguf` (`180` tensors, `alpha=64`) | `GDN-SAPO-LoRA` | `74,970,016 B` (`71.50 MiB`) | `7251be4b5dcd34615c94d74c067d7a9686ae8701f3c1af49a25f178dd44d00ac` |
 | `adapter_model.safetensors` (PEFT) | `GDN-SAPO-LoRA` | `102,523,760 B` (`97.77 MiB`) | `cff4241e894784bd296e340240e5a67bfb6481bf96afb871a9b69d6772586891` |
-| `adapter_config.json` (PEFT) | `GDN-SAPO-LoRA` | `1,337 B` | `305d21dbe407445be768e0eae8ee54c12d548d9a9c1e2846034d5c911bb5871f` |
+| `adapter_config.json` (PEFT) | `GDN-SAPO-LoRA` | `1,344 B` | `799bab33c9c3cb5a2390175ac9b8b968c528eb10f59171737344b3cbcdc92408` |
 
 ---
 
