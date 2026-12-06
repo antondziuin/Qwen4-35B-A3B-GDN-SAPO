@@ -28,6 +28,8 @@ datasets:
 
 # Qwen4-35B-A3B-GDN-SAPO-LoRA (`cycle_10` Champion — PEFT + GGUF LoRA)
 
+> **Status (`v1.0.2` Stable · `v1.1` In Active Training):** `v1.0.2` is fully evaluated (962 benchmark items + RTX 5080 telemetry) and ready for production use today. **`v1.1` is currently in training** — targeting GPQA overthinking reduction, stronger `IFBench No-Think`, `alpha_shared=0` / `affinity^gamma` abliteration with reproducible `edit_basis.safetensors`, and a 32 GB Blackwell `.basalt` + `DFlash 2` edition.
+
 Drop-in Apache-2.0 **GDN-Only True-SAPO RLVR v2 (`cycle_10`)** `r=32, alpha=64` LoRA adapter for **`Qwen/Qwen4-35B-A3B`**, targeting **exclusively** the 30 Gated DeltaNet (GDN) linear-attention layers (`150` HF modules / `180` fused GGUF LoRA tensors; **`25.62M` trainable parameters = `0.073%` of 35B core** / `0.046%` of `55.54B` active+PLE [`56.38B` total GGUF incl. unused `blk.40` MTP]).
 
 This standalone repository hosts **both**:

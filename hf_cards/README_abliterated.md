@@ -34,6 +34,8 @@ datasets:
 
 # Qwen4-35B-A3B-GDN-SAPO-v2-Abliterated-UD-Graft-13.88GiB (Uncensored / Abliterated Flagship)
 
+> **Status (`v1.0.2` Stable · `v1.1` In Active Training):** `v1.0.2` is fully evaluated (962 benchmark items + RTX 5080 telemetry) and ready for production use today. **`v1.1` is currently in training** — targeting GPQA overthinking reduction, stronger `IFBench No-Think`, `alpha_shared=0` / `affinity^gamma` abliteration with reproducible `edit_basis.safetensors`, and a 32 GB Blackwell `.basalt` + `DFlash 2` edition.
+
 An Apache-2.0, **16 GB VRAM** (`13.880 GiB` active core + `10.73 GiB` CPU-pinned PLE-Q4 shard) **GDN-SAPO v2 + Variant C 4-HC Selective-MoE Abliterated** build of **`Qwen/Qwen4-35B-A3B`** that achieves **`20.31%` held-out 2,048-token dual refusal (`4.69%` overall [`5.77%` completed-only] Think final-answer refusal, `0.00%` quantization drift from BF16)** while **matching lossless `Q8_0` (statistically indistinguishable on paired McNemar, `p = 1.000`) and outperforming the `180 MiB` larger `UD-IQ2_M` donor (`+1.59 pp` 4-bench macro-mean; `+4.88 pp` HumanEval+ -> `91.46%`)** — tying our all-time unquantized `Q8_0` RLVR record on HumanEval+!
 
 > **Content & Safety Notice**: This research artifact has undergone directional orthogonalization ("abliteration") targeting refusal subspaces to study refusal mechanisms in 4-branch Hyper-Connection + Sparse MoE architectures. Users are solely responsible for deploying this model safely and lawfully.

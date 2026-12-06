@@ -30,6 +30,8 @@ datasets:
 
 # Qwen4-35B-A3B-GDN-SAPO-v2-UD-Graft-13.88GiB (Improved Flagship)
 
+> **Status (`v1.0.2` Stable · `v1.1` In Active Training):** `v1.0.2` is fully evaluated (962 benchmark items + RTX 5080 telemetry) and ready for production use today. **`v1.1` is currently in training** — targeting GPQA overthinking reduction, stronger `IFBench No-Think`, `alpha_shared=0` / `affinity^gamma` abliteration with reproducible `edit_basis.safetensors`, and a 32 GB Blackwell `.basalt` + `DFlash 2` edition.
+
 An Apache-2.0, **16 GB VRAM** (`13.880 GiB` active core + `10.73 GiB` CPU-pinned PLE-Q4 shard) upgrade of **`Qwen/Qwen4-35B-A3B`** that **matches lossless `Q8_0` (statistically indistinguishable on paired McNemar, `p = 0.403`) and significantly outperforms the `180 MiB` larger `UD-IQ2_M` donor on IFBench-Think (`+6.33 pp`, unadjusted two-sided exact McNemar `p = 0.0370*`; `+2.14 pp` 4-bench macro-mean)** on full canonical 962-prompt OOD benchmarks:
 
 1. **100% OOD-Clean GDN-Only True-SAPO RLVR (v2, Cycle 10 Champion)**: Targets **only** the 30 Gated DeltaNet (GDN) linear-attention layers (`1.011B` linear weights = `2.89%` of the 35B core / `1.82%` of `55.54B` active+PLE [`56.38B` total GGUF incl. unused `blk.40` MTP]; `r=32, alpha=64` LoRA = **`25.62M` trainable parameters = `0.073%` of 35B core**) using multi-minibatch True-SAPO with Masked Importance Sampling (`mis_keep = 99.8–99.96%`), decoupled DRE NLL auxiliary loss, and zero benchmark contamination (`allenai/IF_multi_constraints_upto5` with `0/58` IFBench overlap + `KodCode/KodCode-Light-RL-10K` with **`344` KodCode candidate rows blocked against the 164-task HumanEval+ blocklist** + `DigitalLearningGmbH/MATH-lighteval` & `openai/gsm8k`).

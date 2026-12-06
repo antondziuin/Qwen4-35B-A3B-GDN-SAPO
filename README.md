@@ -1,5 +1,7 @@
 # Qwen4-35B-A3B: GDN-Only True-SAPO RLVR, 4-HC Selective-MoE Abliteration, and Surgical 3D Expert-Slab GGUF Grafting
 
+> **Status (`v1.0.2` Stable · `v1.1` In Active Training):** `v1.0.2` is fully evaluated (962 benchmark items + RTX 5080 telemetry) and ready for production use today. **`v1.1` is currently in training** — targeting GPQA overthinking reduction, stronger `IFBench No-Think`, `alpha_shared=0` / `affinity^gamma` abliteration with reproducible `edit_basis.safetensors`, and a 32 GB Blackwell `.basalt` + `DFlash 2` edition.
+
 Reproducible open-source toolkit, cryptographic verification suite, and empirical evaluation ledger for upgrading **`Qwen/Qwen4-35B-A3B`** (`qwen4exp`: 40 active layers with 30 Gated DeltaNet + 10 QSA full-attention, 4-branch Hyper-Connections, 256 routed MoE experts, and a 38.15 GiB Layer-1 Per-Layer Embedding table) into two **16 GB VRAM** (`13.880 GiB` active core + `10.73 GiB` CPU-pinned PLE-Q4 shard; `115–136 tok/s` on RTX 5080 at 32K `q8_0` KV) Apache-2.0 flagship releases that **match lossless `Q8_0` (statistically indistinguishable on paired McNemar, `p = 0.403` / `1.000`) and outperform the `180 MiB` larger `UD-IQ2_M` donor** (significantly on IFBench-Think: `+6.33 pp`, unadjusted two-sided exact McNemar `p = 0.0370*`) across the full canonical 962-prompt OOD benchmark suite:
 
 - **GitHub Repository**: [`https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO`](https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO)
