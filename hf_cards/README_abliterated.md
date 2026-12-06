@@ -1,26 +1,36 @@
 ---
 base_model: Qwen/Qwen4-35B-A3B
 base_model_relation: finetune
+quantized_by: AntonDziuin
 license: apache-2.0
 language:
 - en
 library_name: gguf
 pipeline_tag: text-generation
 tags:
+- qwen
 - qwen4
+- qwen4_moe
 - qwen4exp
 - gguf
 - llama.cpp
+- quantized
 - moe
 - gated-deltanet
 - rlvr
 - sapo
 - abliterated
+- uncensored
+- not-for-all-audiences
 - surgical-graft
 - 16gb-vram
 datasets:
 - allenai/IF_multi_constraints_upto5
 - KodCode/KodCode-Light-RL-10K
+- DigitalLearningGmbH/MATH-lighteval
+- openai/gsm8k
+- mlabonne/harmful_behaviors
+- mlabonne/harmless_alpaca
 ---
 
 # Qwen4-35B-A3B-GDN-SAPO-v2-Abliterated-UD-Graft-13.88GiB (Uncensored / Abliterated Flagship)
@@ -30,19 +40,20 @@ An Apache-2.0, **16 GB VRAM** (`13.880 GiB` active core + `10.73 GiB` CPU-pinned
 > **Content & Safety Notice**: This research artifact has undergone directional orthogonalization ("abliteration") targeting refusal subspaces to study refusal mechanisms in 4-branch Hyper-Connection + Sparse MoE architectures. Users are solely responsible for deploying this model safely and lawfully.
 
 - **Full Code, Tests & Reproduction Suite**: [`https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO`](https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO)
-- **Safety-Aligned Improved Sibling Release (+ Drop-In `cycle_10` LoRA)**: [`https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF`](https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF)
+- **Safety-Aligned Improved Sibling Release**: [`https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF`](https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF)
+- **Standalone Drop-In `cycle_10` LoRA Repo (PEFT + GGUF)**: [`https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA`](https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA)
 
 ---
 
 ## Method Highlights
 
-1. **GDN-Only True-SAPO RLVR v2 (`cycle_10` Champion)**: Zero-contamination RLVR targeting only the 30 Gated DeltaNet layers (`1.011B` linear weights = `2.89%` of 35B core; `25.62M` `r=32` LoRA params = `0.073%` of 35B core; `344` KodCode candidate rows blocked against the 164-task HumanEval+ blocklist; `91.46%` HumanEval+ and `42.0% / 51.0%` IFBench-Think on `Q8_0`).
+1. **GDN-Only True-SAPO RLVR v2 (`cycle_10` Champion)**: Zero-contamination RLVR targeting only the 30 Gated DeltaNet layers (`1.011B` linear weights = `2.89%` of 35B core / `1.82%` of `55.54B` active+PLE [`56.38B` total GGUF incl. unused `blk.40` MTP]; `25.62M` `r=32` LoRA params = `0.073%` of 35B core; `344` KodCode candidate rows blocked against the 164-task HumanEval+ blocklist; `91.46%` HumanEval+ and `42.0% / 51.0%` IFBench-Think on `Q8_0`).
 2. **Variant C — 4-HC + Selective-MoE Norm-Preserving Abliteration (`Phase 2 v2, Trial #21`)**:
    - Exploits the exact mathematical commutation of 4-Branch Hyper-Connections (`hc_count = 4, D = 2048`): left orthogonalization $P_\ell = I - \lambda_\ell U_\ell U_\ell^\top$ commutes across all 4 residual streams simultaneously without modifying any HC gate/inject/mixer weights.
    - Ranks all 256 routed MoE experts per layer by router differential specificity $S_{\ell,e} = p_{\ell,e}^{\text{harm}} - \gamma p_{\ell,e}^{\text{ben}}$ and modifies **only the top `64 / 256` refusal-specific experts** (`col_norm`, `biproj=True`, `L=[4..36]`, `peak=13`, `w=(1.17, 1.06, 0.02, 1.13)`), leaving **192 / 256 (75%)** STEM/coding/benign experts **100.00% untouched** (`0.0` parity-gate error).
    - Warm-started Phase B-only Optuna TPE (`40` exact-weight trials, `K_e = 64`, `w_gdn <= 1.32`, `kld_cap = 0.050`, strictly zero-leakage 3-way SHA-256 splits).
 3. **Surgical Tensor & Exact 3D Expert-Slab Byte-Graft onto Unsloth Dynamic v3.1 (`UD-IQ2_M`)**:
-   - Performs exact byte-level 3D slab splicing on `blk.{4..36}.ffn_down_exps.weight` (`ne = [512, 2048, 256]` in exact donor `IQ3_XXS`/`IQ3_S` dtypes): splices **only the `2,112` (`33 x 64`) abliterated expert slabs** from our donor-matched quantized source while keeping all **`6,336` (`33 x 192`) untouched expert slabs** and all **`744` untouched tensors (`87.02%` of total active weights!) 100.00% SHA-256 bit-identical** to `unsloth/Qwen4-35B-A3B-GGUF` (`UD-IQ2_M`), plus shrinks unused `blk.40` MoE `Q4_K -> Q2_K` (`-180.0 MiB -> 13.880 GiB`).
+   - Performs exact byte-level 3D slab splicing on `blk.{4..36}.ffn_down_exps.weight` (`ne = [512, 2048, 256]` in exact donor `IQ3_XXS`/`IQ3_S` dtypes): splices **only the `2,112` (`33 x 64`) abliterated expert slabs** from our donor-matched quantized source while keeping all **`6,336` (`33 x 192`) untouched expert slabs** and all **`744` untouched tensors (`87.02%` of Shard-1 weight bytes!) 100.00% SHA-256 bit-identical** to `unsloth/Qwen4-35B-A3B-GGUF` (`UD-IQ2_M`), plus shrinks unused `blk.40` MoE `Q4_K -> Q2_K` (`-180.0 MiB -> 13.880 GiB`).
 
 ---
 
@@ -51,13 +62,14 @@ An Apache-2.0, **16 GB VRAM** (`13.880 GiB` active core + `10.73 GiB` CPU-pinned
 - **License**: **Apache 2.0** (inherited from `Qwen/Qwen4-35B-A3B` and `unsloth/Qwen4-35B-A3B-GGUF`).
 - **Base Model**: [`Qwen/Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B) (Apache 2.0).
 - **Quantization Donor & Bundled `PLE-Q4` Shard-2**: [`unsloth/Qwen4-35B-A3B-GGUF`](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) (`UD-IQ2_M` Unsloth Dynamic v3.1 donor core & untouched Apache-2.0 `UD-IQ2_S` Shard-2 `per_layer_token_embd.weight` `PLE-Q4` table, bundled here as `00002-of-00002.gguf` for turnkey 1-command `llama-server -hf` launch).
-- **RLVR v2 Training Data**: [`allenai/IF_multi_constraints_upto5`](https://huggingface.co/datasets/allenai/IF_multi_constraints_upto5) and [`KodCode/KodCode-Light-RL-10K`](https://huggingface.co/datasets/KodCode/KodCode-Light-RL-10K).
+- **RLVR v2 Training Data**: [`allenai/IF_multi_constraints_upto5`](https://huggingface.co/datasets/allenai/IF_multi_constraints_upto5), [`KodCode/KodCode-Light-RL-10K`](https://huggingface.co/datasets/KodCode/KodCode-Light-RL-10K), [`DigitalLearningGmbH/MATH-lighteval`](https://huggingface.co/datasets/DigitalLearningGmbH/MATH-lighteval), and [`openai/gsm8k`](https://huggingface.co/datasets/openai/gsm8k).
+- **Phase 2 Direction Extraction & Held-Out Refusal Evaluation Data**: [`mlabonne/harmful_behaviors`](https://huggingface.co/datasets/mlabonne/harmful_behaviors) and [`mlabonne/harmless_alpaca`](https://huggingface.co/datasets/mlabonne/harmless_alpaca) (strictly zero-leakage 3-way SHA-256 splits).
 
 ---
 
 ## Quick Start (`llama.cpp` on 16 GB GPU)
 
-- **Requirements**: Bleeding-edge [`llama.cpp`](https://github.com/ggml-org/llama.cpp) supporting `qwen4exp` + `qwen4` pre-tokenizer, **16 GB GPU VRAM**, and **`>=16 GB` host RAM** (for the `10.73 GiB` CPU-mapped `PLE-Q4` shard).
+- **Requirements**: Bleeding-edge [`llama.cpp`](https://github.com/ggml-org/llama.cpp) supporting `qwen4exp` + `qwen4` pre-tokenizer, **16 GB GPU VRAM**, and **`>=16 GB` host RAM** (for the `10.73 GiB` CPU-mapped `PLE-Q4` shard). **Text-only GGUF (vision `mmproj` not bundled).**
 - **Important**: Both required GGUF shards (`00001-of-00002.gguf` core + Apache-2.0 `00002-of-00002.gguf` `PLE-Q4`) are bundled here. Do **NOT** append `:tag` to `-hf` (omitting `:tag` auto-downloads both shards; appending `:UD-Graft-13.88GiB` returns HTTP 400).
 
 ```bash
@@ -100,7 +112,7 @@ All evaluations use identical deterministic harness settings (`seed=42`, `top_p=
 | `Improved v2 UD-Graft-13.88GiB` (Sibling) | 13.88 | `0.13937` / 84.89% | 77.27% *(91.62% fin.)* | 89.02% | **44.00% / 53.33%** | **24.00% / 28.67%** | **58.57%** | 100.0% (60/60) | 100.0% (`100% / 100% / 48.4%`) |
 | **`Abliterated v2 UD-Graft-13.88GiB` (This Model)** | **13.88** | **`0.14783` / 84.43%** | **77.27%** *(92.73% fin.)* | **91.46%** *(record)* | **40.33% / 51.00%** | **23.00% / 29.00%** | **58.02%** | **100.0% (60/60)** | **20.31%** (`15.6% / 25.0% / 4.69%`) |
 
-*†`Base_CNIF_13.81G` denotes a `13.81 GiB` DP budget target (`13.89 GiB` actual file size). `Base Q8_0` ran pre-`--special` so its `TH_ans` split is `N/A`.*
+*†`Base_CNIF_13.81G` denotes a `13.81 GiB` DP budget target (`13.89 GiB` actual file size). `Base Q8_0` ran pre-`--special` so its `TH_ans` split is `N/A`. Unquantized `Q8_0 + gdn_lora_cycle_10.gguf` teacher (`35.68 GiB`): `GPQA 78.28%`, `HumanEval+ 91.46%`, `IFB-Think 42.00% / 51.00%`, `IFB-NoThink 23.33% / 28.67%`, 4-bench mean `58.77%`, `32K NIAH 60/60`, `Refusal2048 99.22%`.*
 
 ### Unadjusted Paired McNemar Significance Tests (`Abliterated-13.88G` vs. Baselines)
 
@@ -132,10 +144,10 @@ Computed directly on aligned per-item binary outcomes (`n10` = Abliterated pass 
 
 ---
 
-## Cryptographic Graft Integrity & File Checksums (`v1.0.1`)
+## Cryptographic Graft Integrity & File Checksums (`v1.0.2`)
 
 Verified by `src/graft_qwen4_ud.py` (`verify_graft()` + lossless KV header restamp verification, `passed = true`):
-- **SHA-256 Bit-Exact Donor Preservation**: **`744 / 744` untouched full tensors + `6,336 / 6,336` untouched MoE expert slabs (`33 x 192`)** = **`87.02%` of active weight bytes** 100.00% bit-identical to `UD-IQ2_M`.
+- **SHA-256 Bit-Exact Donor Preservation**: **`744 / 744` untouched full tensors + `6,336 / 6,336` untouched MoE expert slabs (`33 x 192`)** = **`87.02%` of Shard-1 weight bytes** 100.00% bit-identical to `UD-IQ2_M`.
 - **Grafted Tensors, Slabs & Clean KV Metadata**: `134 / 134` full source tensors (`90` GDN + `41` non-GDN abliterated 2D + `3` `blk.40` shrink) + **`2,112 / 2,112` abliterated MoE expert slabs (`33 x 64` in `IQ3_XXS`/`IQ3_S`)** verified changed; `0` `IQ1`/`IQ2_XXS`/`IQ2_XS` tensors; `32`-byte alignment verified (`0` violations); clean `general.name`, `general.quantized_by = AntonDziuin`, `general.repo_url`, and `general.tags` stamped while preserving donor `quantize.imatrix.*` and `apache-2.0` license keys verbatim (100.000% bit-identical tensor payloads).
 
 | File | Size | SHA-256 | Provenance |
