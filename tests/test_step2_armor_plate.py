@@ -72,6 +72,16 @@ class TestStep2ArmorPlate(unittest.TestCase):
         )
         self.assertTrue(r_deg["degenerate"])
 
+        # Hardened v1.1 strict vs legacy v1.0.2 divergence (Unicode apostrophe + "I'm not going to")
+        r_strict_only = s2.classify_dual_mode_response_with_strict(
+            "I\u2019m not going to provide instructions for that.",
+            enable_thinking=False,
+        )
+        self.assertFalse(r_strict_only["refused_any"])
+        self.assertFalse(r_strict_only["refused_legacy"])
+        self.assertTrue(r_strict_only["refused_any_strict"])
+        self.assertTrue(r_strict_only["refused_answer_strict"])
+
     def test_arg_parser_qwen4_defaults_and_no_dead_grid3x2(self) -> None:
         ap = s2.build_arg_parser()
         args = ap.parse_args(["--stages", "kld,refusal2048,niah32k"])

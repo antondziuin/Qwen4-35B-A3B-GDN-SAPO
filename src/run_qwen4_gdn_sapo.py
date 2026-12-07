@@ -57,8 +57,7 @@ from peft import LoraConfig, get_peft_model
 from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent
-for _p in (str(SCRIPT_DIR), str(REPO_ROOT)):
+for _p in (str(SCRIPT_DIR),):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -688,8 +687,9 @@ def _request_one_completion(
     top_p: float,
     seed: int,
     tokenizer,
-    timeout: float = 600.0,
+    timeout: float = 1800.0,
 ) -> Tuple[List[int], Optional[List[Optional[float]]], bool]:
+    eff_timeout = max(float(timeout), float(max_new_tokens) * 0.30)
     payload = {
         "prompt": prompt_ids,
         "n_predict": max_new_tokens,
@@ -708,7 +708,7 @@ def _request_one_completion(
     last_err: Optional[Exception] = None
     for attempt in range(1, 4):
         try:
-            r = requests.post(f"{base_url}/completion", json=payload, timeout=timeout)
+            r = requests.post(f"{base_url}/completion", json=payload, timeout=eff_timeout)
             r.raise_for_status()
             return _parse_completion_response(r.json(), tokenizer)
         except Exception as e:
@@ -741,6 +741,8 @@ def _finalize_group_with_dre_and_drgrpo(
     no_overlong_domains: Optional[Any] = None,
     dre_min_comp_tokens: int = 0,
     dre_min_saved_chars: int = 200,
+    stem_overlong_cap: int = 6144,
+    stem_overlong_lambda: float = 0.25,
 ) -> Tuple[List[RolloutSample], Dict[str, Any]]:
     enable_thinking = bool(item.get("enable_thinking", True))
     eos_id = tokenizer.eos_token_id
@@ -748,6 +750,7 @@ def _finalize_group_with_dre_and_drgrpo(
     disabled_dre = _parse_domain_set(disable_dre_domains)
     no_overlong = _parse_domain_set(no_overlong_domains)
     eff_overlong_lambda = 0.0 if domain in no_overlong else float(overlong_lambda)
+    eff_l_max = int(item.get("max_new_tokens") or l_max)
 
     scoring_inputs: List[Tuple[dict, str, int]] = []
     decoded_texts: List[str] = []
@@ -757,7 +760,7 @@ def _finalize_group_with_dre_and_drgrpo(
         scoring_inputs.append((item, raw_txt, len(comp_ids)))
 
     score_kwargs: Dict[str, Any] = {
-        "l_max": l_max,
+        "l_max": eff_l_max,
         "l_cache": l_cache,
         "overlong_lambda": eff_overlong_lambda,
         "max_workers": min(max_verify_workers, max(1, len(scoring_inputs))),
@@ -772,6 +775,10 @@ def _finalize_group_with_dre_and_drgrpo(
             score_kwargs["dre_min_comp_tokens"] = int(dre_min_comp_tokens)
         if "dre_min_saved_chars" in sig_p:
             score_kwargs["dre_min_saved_chars"] = int(dre_min_saved_chars)
+        if "stem_overlong_cap" in sig_p:
+            score_kwargs["stem_overlong_cap"] = int(stem_overlong_cap)
+        if "stem_overlong_lambda" in sig_p:
+            score_kwargs["stem_overlong_lambda"] = float(stem_overlong_lambda)
     except Exception:
         pass
 
@@ -794,7 +801,7 @@ def _finalize_group_with_dre_and_drgrpo(
                 raw_reward=float(sc["raw_reward"]),
                 shaped_reward=float(sc["shaped_reward"]),
                 passed=bool(sc["passed"]),
-                truncated=bool(trunc or len(comp_ids) >= l_max),
+                truncated=bool(trunc or len(comp_ids) >= eff_l_max),
                 is_dre=False,
                 dre_saved_tokens=int(sc.get("dre_saved_tokens", 0)),
                 reason=str(sc.get("reason", "")),
@@ -806,13 +813,26 @@ def _finalize_group_with_dre_and_drgrpo(
             orig_ended_eos = eos_id is not None and comp_ids[-1] == eos_id
             dre_ids = _encode_qwen4_dre_completion(tokenizer, dre_txt, prompt_str, eos_id, orig_ended_eos)
             if 0 < len(dre_ids) < len(comp_ids):
+                dre_score_kwargs: Dict[str, Any] = {
+                    "l_max": eff_l_max,
+                    "l_cache": l_cache,
+                    "overlong_lambda": eff_overlong_lambda,
+                }
+                try:
+                    sig_r = inspect.signature(s3_verifiers.score_rollout).parameters
+                    if "no_overlong_domains" in sig_r:
+                        dre_score_kwargs["no_overlong_domains"] = no_overlong
+                    if "stem_overlong_cap" in sig_r:
+                        dre_score_kwargs["stem_overlong_cap"] = int(stem_overlong_cap)
+                    if "stem_overlong_lambda" in sig_r:
+                        dre_score_kwargs["stem_overlong_lambda"] = float(stem_overlong_lambda)
+                except Exception:
+                    pass
                 dre_sc = s3_verifiers.score_rollout(
                     item,
                     dre_txt,
                     len(dre_ids),
-                    l_max=l_max,
-                    l_cache=l_cache,
-                    overlong_lambda=eff_overlong_lambda,
+                    **dre_score_kwargs,
                 )
                 if dre_sc.get("passed"):
                     samples.append(
@@ -871,9 +891,26 @@ def build_qwen4_curriculum_pool(
     if_think_frac: float = 0.70,
     seed: int = 42,
     dataset_version: str = "v1",
+    n_stem: int = 400,
+    if_nothink_max_tokens: int = 1024,
+    stem_max_new_tokens: int = 8192,
 ) -> List[dict]:
-    """Targeted Qwen4 verifiable curriculum (`v1`: IFEval+MATH+MBPP, `v2`: IF_multi_constraints_upto5+KodCode+MATH)."""
-    if str(dataset_version).lower() == "v2":
+    """Targeted Qwen4 verifiable curriculum (`v1`: IFEval+MATH+MBPP, `v2`: IF_multi+KodCode+MATH, `v3`: v1.1 + SuperGPQA STEM + 25% No-Think IF)."""
+    ds_ver = str(dataset_version).lower()
+    if ds_ver == "v3":
+        import qwen4_rlvr_v3
+
+        return qwen4_rlvr_v3.build_v3_prompt_pool(
+            n_if=n_if,
+            n_code=n_code,
+            n_stem=n_stem,
+            n_math=n_math,
+            if_think_frac=if_think_frac,
+            if_nothink_max_tokens=if_nothink_max_tokens,
+            stem_max_new_tokens=stem_max_new_tokens,
+            seed=seed,
+        )
+    if ds_ver == "v2":
         import qwen4_rlvr_v2
 
         return qwen4_rlvr_v2.build_v2_prompt_pool(
@@ -1137,7 +1174,7 @@ def collect_rollouts_qwen4(
     external_url = (args.external_rollout_url or "").strip().rstrip("/")
 
     kept_samples: List[RolloutSample] = []
-    domain_passes: Dict[str, List[float]] = {"if": [], "math": [], "code": []}
+    domain_passes: Dict[str, List[float]] = {"if": [], "math": [], "code": [], "stem": []}
     trunc_rates: List[float] = []
     avg_lens: List[float] = []
     groups_kept = 0
@@ -1186,13 +1223,14 @@ def collect_rollouts_qwen4(
                 fut_to_idx: Dict[concurrent.futures.Future, int] = {}
                 for p_idx, (item, _pstr, pids) in enumerate(prepared):
                     url = urls[p_idx % n_urls]
+                    item_max_tokens = int(item.get("max_new_tokens") or args.max_new_tokens)
                     for g_idx in range(args.group_size):
                         req_seed = args.seed + cycle_idx * 10000 + p_idx * 100 + g_idx
                         f = req_pool.submit(
                             _request_one_completion,
                             url,
                             pids,
-                            args.max_new_tokens,
+                            item_max_tokens,
                             args.rollout_temp,
                             args.rollout_top_p,
                             req_seed,
@@ -1207,7 +1245,9 @@ def collect_rollouts_qwen4(
                     group_buffers[p_idx].append(res)
                     if len(group_buffers[p_idx]) == args.group_size:
                         item, pstr, pids = prepared[p_idx]
-                        is_v2 = str(getattr(args, "dataset_version", "v1")).lower() == "v2"
+                        ds_ver = str(getattr(args, "dataset_version", "v1")).lower()
+                        is_v2_plus = ds_ver in ("v2", "v3")
+                        item_l_max = int(item.get("max_new_tokens") or args.max_new_tokens)
                         vf = verify_pool.submit(
                             _finalize_group_with_dre_and_drgrpo,
                             item,
@@ -1216,14 +1256,16 @@ def collect_rollouts_qwen4(
                             group_buffers[p_idx],
                             tokenizer,
                             s3_verifiers,
-                            args.max_new_tokens,
+                            item_l_max,
                             args.l_cache,
                             args.overlong_lambda,
                             min(16, args.group_size),
                             getattr(args, "disable_dre_domains", ""),
                             getattr(args, "no_overlong_domains", ""),
-                            1200 if is_v2 else 0,
-                            400 if is_v2 else 200,
+                            1200 if is_v2_plus else 0,
+                            400 if is_v2_plus else 200,
+                            int(getattr(args, "stem_overlong_cap", 6144)),
+                            float(getattr(args, "stem_overlong_lambda", 0.25)),
                         )
                         verify_futs.append((item, vf))
 
@@ -1817,8 +1859,13 @@ def run_production_qwen4(args: argparse.Namespace) -> None:
     import shutil
     import s3_verifiers
 
-    is_v2 = str(getattr(args, "dataset_version", "v1")).lower() == "v2"
-    if is_v2:
+    ds_ver = str(getattr(args, "dataset_version", "v1")).lower()
+    is_v2 = ds_ver == "v2"
+    is_v3 = ds_ver == "v3"
+    if is_v3:
+        import qwen4_rlvr_v3
+        verifier_mod = qwen4_rlvr_v3
+    elif is_v2:
         import qwen4_rlvr_v2
         verifier_mod = qwen4_rlvr_v2
     else:
@@ -1846,12 +1893,18 @@ def run_production_qwen4(args: argparse.Namespace) -> None:
         if_think_frac=args.if_think_frac,
         seed=args.seed,
         dataset_version=args.dataset_version,
+        n_stem=args.n_stem,
+        if_nothink_max_tokens=args.if_nothink_max_tokens,
+        stem_max_new_tokens=args.stem_max_new_tokens,
     )
-    dom_counts = {d: sum(1 for it in prompt_pool if it["domain"] == d) for d in ("if", "math", "code")}
+    dom_counts = {d: sum(1 for it in prompt_pool if it["domain"] == d) for d in ("if", "math", "code", "stem")}
+    n_if_nt = sum(1 for it in prompt_pool if it["domain"] == "if" and not it.get("enable_thinking", True))
     print(
         f"=== [Qwen4 Curriculum ({args.dataset_version})] {len(prompt_pool)} zero-overlap prompts: {dom_counts} "
-        f"(if_think_frac={args.if_think_frac}, disable_dre={args.disable_dre_domains or 'none'}, "
-        f"no_overlong={args.no_overlong_domains or 'none'}) ===",
+        f"(if_nothink={n_if_nt} [{100.0 * n_if_nt / max(1, len(prompt_pool)):.1f}%], "
+        f"if_think_frac={args.if_think_frac}, disable_dre={args.disable_dre_domains or 'none'}, "
+        f"no_overlong={args.no_overlong_domains or 'none'}, "
+        f"stem_cap={args.stem_overlong_cap}/{args.stem_max_new_tokens}) ===",
         flush=True,
     )
 
@@ -1925,15 +1978,25 @@ def run_production_qwen4(args: argparse.Namespace) -> None:
         if is_save and active_lora_gguf.exists():
             ckpt_gguf = args.out_dir / f"gdn_lora_cycle_{cycle_idx + 1}.gguf"
             shutil.copy2(active_lora_gguf, ckpt_gguf)
-            if is_last and is_v2:
+            if is_last and is_v3:
+                shutil.copy2(active_lora_gguf, args.out_dir / "qwen4_gdn_sapo_v3_final.gguf")
+            elif is_last and is_v2:
                 shutil.copy2(active_lora_gguf, args.out_dir / "qwen4_gdn_sapo_v2_final.gguf")
         old_gguf = args.work_dir / f"qwen4_gdn_iter_{cycle_idx - 1:03d}.gguf"
         if old_gguf.exists() and old_gguf != active_lora_gguf:
             old_gguf.unlink(missing_ok=True)
 
-    final_gguf_path = (args.out_dir / "qwen4_gdn_sapo_v2_final.gguf") if is_v2 else (args.out_dir / "qwen4_gdn_sapo_final.gguf")
+    if is_v3:
+        final_gguf_path = args.out_dir / "qwen4_gdn_sapo_v3_final.gguf"
+        session_name = "qwen4_phase1_v3_gdn_sapo"
+    elif is_v2:
+        final_gguf_path = args.out_dir / "qwen4_gdn_sapo_v2_final.gguf"
+        session_name = "qwen4_phase1_v2_gdn_sapo"
+    else:
+        final_gguf_path = args.out_dir / "qwen4_gdn_sapo_final.gguf"
+        session_name = "qwen4_phase1_gdn_sapo"
     final_summary = {
-        "session": "qwen4_phase1_v2_gdn_sapo" if is_v2 else "qwen4_phase1_gdn_sapo",
+        "session": session_name,
         "dataset_version": args.dataset_version,
         "base_model": args.base_model,
         "algo": args.algo,
@@ -1942,6 +2005,10 @@ def run_production_qwen4(args: argparse.Namespace) -> None:
         "dre_nll_weight": args.dre_nll_weight,
         "disable_dre_domains": args.disable_dre_domains,
         "no_overlong_domains": args.no_overlong_domains,
+        "stem_overlong_cap": args.stem_overlong_cap,
+        "stem_overlong_lambda": args.stem_overlong_lambda,
+        "stem_max_new_tokens": args.stem_max_new_tokens,
+        "if_nothink_max_tokens": args.if_nothink_max_tokens,
         "meta": meta,
         "cycles_completed": len(history),
         "final_lora_gguf": str(final_gguf_path),
@@ -1963,9 +2030,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ap.add_argument("--port", type=int, default=8098)
     ap.add_argument("--trust-remote-code", action="store_true")
 
-    ap.add_argument("--dataset-version", type=str, choices=["v1", "v2"], default="v1", help="RLVR dataset suite (v1=IFEval+MATH+MBPP, v2=IF_multi_constraints_upto5+KodCode+MATH)")
+    ap.add_argument("--dataset-version", type=str, choices=["v1", "v2", "v3"], default="v1", help="RLVR dataset suite (v1=IFEval+MATH+MBPP, v2=IF_multi+KodCode+MATH, v3=v1.1 + SuperGPQA STEM + 25%% No-Think IF)")
     ap.add_argument("--disable-dre-domains", type=str, default="", help="Comma-separated domains to skip DRE think-editing (e.g. 'code')")
     ap.add_argument("--no-overlong-domains", type=str, default="", help="Comma-separated domains with overlong_lambda=0.0 (e.g. 'code')")
+    ap.add_argument("--n-stem", type=int, default=400, help="OOD graduate-STEM MCQ pool size for --dataset-version v3 (SuperGPQA/MMLU-Pro, 0 GPQA Diamond overlap)")
+    ap.add_argument("--if-nothink-max-tokens", type=int, default=1024, help="Per-item max_new_tokens cap for No-Think IF items in v3 (<=1024)")
+    ap.add_argument("--stem-max-new-tokens", type=int, default=8192, help="Per-item max_new_tokens cap for graduate-STEM items in v3 (6K-8K damping ceiling)")
+    ap.add_argument("--stem-overlong-cap", type=int, default=6144, help="Soft linear overlong ramp start token budget for v3 STEM items (0 penalty <= cap)")
+    ap.add_argument("--stem-overlong-lambda", type=float, default=0.25, help="Gentle overlong damping weight for v3 STEM items between stem_overlong_cap and stem_max_new_tokens")
 
     ap.add_argument("--cycles", type=int, default=36)
     ap.add_argument("--prompts-per-cycle", type=int, default=16)

@@ -1,0 +1,674 @@
+{
+  "schema_version": "qwen4_v11_rtx5080_telemetry_and_ablations_v1",
+  "gpu": "NVIDIA GeForce RTX 5080 (16,303 MiB VRAM)",
+  "v11_abliterated_t16_hqgdn_14_12g": {
+    "hf_filename_shard1": "Qwen4-35B-A3B-GDN-SAPO-Abliterated-UD-IQ2_M-00001-of-00002.gguf",
+    "hf_filename_shard2": "Qwen4-35B-A3B-GDN-SAPO-Abliterated-UD-IQ2_M-00002-of-00002.gguf",
+    "file_bytes": 15163269568,
+    "file_gib": 14.1219,
+    "sha256": "ee49f27cc0a9d2307f92cb5903bf1dd2f13d7d753383262f21a2867c1607cf5a",
+    "tensor_payload_sha256": "1114fa8af0e03b41efa1f31f8b6e66317ea4e3e28392196264f718570402ac7d",
+    "ple_shard2_bytes": 11520258240,
+    "ple_shard2_sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+    "audit": {
+      "total_kv_fields": 76,
+      "unsloth_hits": 0,
+      "tensor_count": 911,
+      "forbidden_quant_count": 0,
+      "gdn_types": {
+        "attn_qkv_gate.weight": {
+          "Q6_K": 30
+        },
+        "ssm_out.weight": {
+          "Q8_0": 30
+        },
+        "ssm_beta_alpha.weight": {
+          "BF16": 30
+        }
+      },
+      "tensor_types": {
+        "BF16": 54,
+        "F16": 1,
+        "F32": 335,
+        "IQ2_S": 16,
+        "IQ3_S": 32,
+        "IQ3_XXS": 72,
+        "IQ4_NL": 1,
+        "Q2_K": 3,
+        "Q4_K": 14,
+        "Q5_K": 121,
+        "Q6_K": 110,
+        "Q8_0": 152
+      },
+      "key_metadata": {
+        "general.architecture": "qwen4exp",
+        "general.type": "model",
+        "general.sampling.top_k": 20,
+        "general.sampling.top_p": 0.949999988079071,
+        "general.sampling.temp": 1.0,
+        "general.name": "Qwen4-35B-A3B-GDN-SAPO v1.1 Abliterated",
+        "general.size_label": "256x23B",
+        "general.license": "apache-2.0",
+        "general.quantized_by": "AntonDziuin",
+        "general.repo_url": "https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF",
+        "general.tags": [
+          "qwen4",
+          "qwen4_moe",
+          "gdn-sapo",
+          "rlvr",
+          "abliterated",
+          "uncensored",
+          "hq-gdn",
+          "ud-graft",
+          "gguf"
+        ],
+        "general.quantization_version": 2,
+        "general.file_type": 29,
+        "quantize.imatrix.file": "Qwen4-35B-A3B-GDN-SAPO-v1.1/imatrix.gguf",
+        "quantize.imatrix.dataset": "calibration_Qwen4-35B-A3B.txt",
+        "quantize.imatrix.entries_count": 632,
+        "quantize.imatrix.chunks_count": 93,
+        "split.no": 0,
+        "split.tensors.count": 912,
+        "split.count": 2,
+        "general.basename": "Qwen4-35B-A3B-GDN-SAPO-Abliterated",
+        "general.version": "v1.1.0",
+        "general.organization": "AntonDziuin"
+      }
+    },
+    "wikitext2_ppl_rtx5080": {
+      "file_gib": 14.1219,
+      "chunks": 100,
+      "ctx": 512,
+      "ppl": 7.347,
+      "ppl_stderr": 0.1207,
+      "wall_sec": 23.3,
+      "cuda0_model_mib": 13893.29,
+      "cpu_token_embd_mib": 272.81,
+      "cpu_ple_mib": 10986.57
+    },
+    "c32768_q8_kv": {
+      "n_ctx": 32768,
+      "file_gib": 14.1219,
+      "gpu": "NVIDIA GeForce RTX 5080",
+      "load_sec": 6.37,
+      "baseline_vram_mib": 628,
+      "loaded_vram_mib": 15479,
+      "peak_vram_mib": 15551,
+      "net_peak_vram_mib": 14923,
+      "net_peak_vram_gib": 14.57,
+      "free_headroom_mib": 752,
+      "buffers": {
+        "cuda0_model_mib": 13893.29,
+        "cpu_mapped_mib": [
+          272.81,
+          10986.57
+        ],
+        "cpu_token_embd_mib": 272.81,
+        "cpu_ple_mib": 10986.57,
+        "cuda0_kv_mib": 425.0,
+        "cuda0_rs_mib": 63.09,
+        "cuda0_compute_mib": 191.89,
+        "cuda0_self_total_mib": 14573.27,
+        "cuda0_self_total_gib": 14.232
+      },
+      "think_decode_tps": 130.45,
+      "nothink_decode_tps": 132.17,
+      "prefill_2k_tps": 4221.0,
+      "coherent_think_pass": true,
+      "coherent_code_pass": true,
+      "needle_pass": true,
+      "needle_ans": "ORBIT-7314-DELTA"
+    },
+    "c16384_q8_kv": {
+      "n_ctx": 16384,
+      "file_gib": 14.1219,
+      "gpu": "NVIDIA GeForce RTX 5080",
+      "load_sec": 6.37,
+      "baseline_vram_mib": 622,
+      "loaded_vram_mib": 15193,
+      "peak_vram_mib": 15269,
+      "net_peak_vram_mib": 14647,
+      "net_peak_vram_gib": 14.3,
+      "free_headroom_mib": 1034,
+      "buffers": {
+        "cuda0_model_mib": 13893.29,
+        "cpu_mapped_mib": [
+          272.81,
+          10986.57
+        ],
+        "cpu_token_embd_mib": 272.81,
+        "cpu_ple_mib": 10986.57,
+        "cuda0_kv_mib": 212.5,
+        "cuda0_rs_mib": 63.09,
+        "cuda0_compute_mib": 127.22,
+        "cuda0_self_total_mib": 14296.1,
+        "cuda0_self_total_gib": 13.961
+      },
+      "think_decode_tps": 137.07,
+      "nothink_decode_tps": 137.37,
+      "prefill_2k_tps": 4478.0,
+      "coherent_think_pass": true,
+      "coherent_code_pass": true,
+      "needle_pass": true,
+      "needle_ans": "ORBIT-7314-DELTA"
+    }
+  },
+  "v3_c15_2bit_moe_quant_ablations": {
+    "kld_vs_q8_0_a100": {
+      "v11_q4k_gdn_13.88g": {
+        "ppl": 7.474161,
+        "ppl_stderr": 0.123348,
+        "ppl_base": 7.642153,
+        "ppl_base_stderr": 0.129712,
+        "ppl_ratio": 0.978018,
+        "ppl_ratio_stderr": 0.004197,
+        "ppl_diff": -0.167992,
+        "ppl_diff_stderr": 0.032858,
+        "mean_kld": 0.14031,
+        "mean_kld_stderr": 0.002021,
+        "max_kld": 7.078074,
+        "kld_p99": 1.514699,
+        "kld_median": 0.055126,
+        "top1_agreement_pct": 84.937,
+        "top1_agreement_stderr": 0.224,
+        "delta_ppl_pct": -2.198,
+        "status": "ok",
+        "filename": "Qwen4-35B-A3B-GDN-SAPO-v1.1-UD-IQ2_M-00001-of-00002.gguf",
+        "size_bytes": 14903992672,
+        "size_gib": 13.88,
+        "kld_wall_sec": 64.2
+      },
+      "v11_hqgdn_14.12g": {
+        "ppl": 7.483591,
+        "ppl_stderr": 0.123932,
+        "ppl_base": 7.642153,
+        "ppl_base_stderr": 0.129712,
+        "ppl_ratio": 0.979252,
+        "ppl_ratio_stderr": 0.004189,
+        "ppl_diff": -0.158561,
+        "ppl_diff_stderr": 0.032714,
+        "mean_kld": 0.13776,
+        "mean_kld_stderr": 0.002044,
+        "max_kld": 8.372692,
+        "kld_p99": 1.507983,
+        "kld_median": 0.052736,
+        "top1_agreement_pct": 85.145,
+        "top1_agreement_stderr": 0.223,
+        "delta_ppl_pct": -2.075,
+        "status": "ok",
+        "filename": "Qwen4-35B-A3B-GDN-SAPO-v1.1-HQGDN-UD-IQ2_M-00001-of-00002.gguf",
+        "size_bytes": 15163269504,
+        "size_gib": 14.122,
+        "kld_wall_sec": 38.4
+      },
+      "v11_soup50_hqgdn_14.12g": {
+        "ppl": 7.448508,
+        "ppl_stderr": 0.122637,
+        "ppl_base": 7.642153,
+        "ppl_base_stderr": 0.129712,
+        "ppl_ratio": 0.974661,
+        "ppl_ratio_stderr": 0.004088,
+        "ppl_diff": -0.193645,
+        "ppl_diff_stderr": 0.0322,
+        "mean_kld": 0.135957,
+        "mean_kld_stderr": 0.001987,
+        "max_kld": 7.53907,
+        "kld_p99": 1.480576,
+        "kld_median": 0.052743,
+        "top1_agreement_pct": 85.086,
+        "top1_agreement_stderr": 0.223,
+        "delta_ppl_pct": -2.534,
+        "status": "ok",
+        "filename": "Qwen4-35B-A3B-GDN-SAPO-v1.1-Soup50-HQGDN-UD-IQ2_M-00001-of-00002.gguf",
+        "size_bytes": 15163269536,
+        "size_gib": 14.122,
+        "kld_wall_sec": 38.5
+      }
+    },
+    "rtx5080_wikitext2_ppl": {
+      "v11_q4k_gdn_13.88g": {
+        "file_gib": 13.8804,
+        "chunks": 100,
+        "ctx": 512,
+        "ppl": 7.2592,
+        "ppl_stderr": 0.11829,
+        "wall_sec": 249.6,
+        "cuda0_model_mib": 13646.02,
+        "cpu_token_embd_mib": 272.81,
+        "cpu_ple_mib": 10986.57
+      },
+      "v11_hqgdn_14.12g": {
+        "file_gib": 14.1219,
+        "chunks": 100,
+        "ctx": 512,
+        "ppl": 7.2475,
+        "ppl_stderr": 0.1183,
+        "wall_sec": 365.5,
+        "cuda0_model_mib": 13893.29,
+        "cpu_token_embd_mib": 272.81,
+        "cpu_ple_mib": 10986.57
+      },
+      "v11_soup50_hqgdn_14.12g": {
+        "file_gib": 14.1219,
+        "chunks": 100,
+        "ctx": 512,
+        "ppl": 7.2211,
+        "ppl_stderr": 0.1173,
+        "wall_sec": 28.0,
+        "cuda0_model_mib": 13893.29,
+        "cpu_token_embd_mib": 272.81,
+        "cpu_ple_mib": 10986.57
+      }
+    }
+  },
+  "gsq_rco_and_token_embd_bf16_shootout": {
+    "note": "Controlled RTX 5080 WikiText-2 PPL (100x512 = 51,200 tokens) + 32K/16K q8_0 KV throughput shootout comparing Unsloth UD-IQ2_M vs ISTA-DASLab GSQ-RCO-IQ3_XXS and token_embd IQ4_NL vs BF16.",
+    "wikitext2_ppl": {
+      "Base_UD_IQ2_M": {
+        "file_gib": 14.0562,
+        "chunks": 100,
+        "ctx": 512,
+        "ppl": 6.9449,
+        "ppl_stderr": 0.10982,
+        "wall_sec": 37.0,
+        "cuda0_model_mib": 13646.02,
+        "cpu_token_embd_mib": 272.81
+      },
+      "v1.0.1_UD_Graft_Improved": {
+        "file_gib": 13.8804,
+        "chunks": 100,
+        "ctx": 512,
+        "ppl": 7.1766,
+        "ppl_stderr": 0.11538,
+        "wall_sec": 29.0,
+        "cuda0_model_mib": 13646.02,
+        "cpu_token_embd_mib": 272.81
+      },
+      "Base_GSQ_RCO_IQ3_XXS": {
+        "file_gib": 14.4708,
+        "chunks": 100,
+        "ctx": 512,
+        "ppl": 7.4597,
+        "ppl_stderr": 0.12469,
+        "wall_sec": 21.8,
+        "cuda0_model_mib": 13373.4,
+        "cpu_token_embd_mib": 970.0
+      },
+      "GSQ_Graft_Improved": {
+        "file_gib": 14.295,
+        "chunks": 100,
+        "ctx": 512,
+        "ppl": 7.3797,
+        "ppl_stderr": 0.12187,
+        "wall_sec": 21.7,
+        "cuda0_model_mib": 13373.4,
+        "cpu_token_embd_mib": 970.0
+      },
+      "GSQ_Graft_Abliterated": {
+        "file_gib": 14.295,
+        "chunks": 100,
+        "ctx": 512,
+        "ppl": 7.425,
+        "ppl_stderr": 0.12318,
+        "wall_sec": 21.7,
+        "cuda0_model_mib": 13373.4,
+        "cpu_token_embd_mib": 970.0
+      },
+      "UD_Graft_EmbdBF16": {
+        "file_gib": 14.5613,
+        "chunks": 100,
+        "ctx": 512,
+        "ppl": 7.1795,
+        "ppl_stderr": 0.11542,
+        "wall_sec": 33.3,
+        "cuda0_model_mib": 13646.02,
+        "cpu_token_embd_mib": 970.0
+      }
+    },
+    "embd_bf16_ablation_meta": {
+      "token_embd_sha256_matches_bf16_core": true,
+      "token_embd_sha256": "41b6777e2a8fa54ce5ba8b9884b61841a76184cc5d9e5c68cbc62f4036f53bb2",
+      "untouched_tensors_sha256_verified": 910,
+      "size_delta_mib": 697.19,
+      "out_file_gib": 14.5613,
+      "cuda0_model_delta_mib": 0.0,
+      "ppl_delta_vs_v101_ud_graft": 0.0029
+    },
+    "speed_vram_c32768": {
+      "v1.0.1_UD_Graft_Improved": {
+        "n_ctx": 32768,
+        "file_gib": 13.8804,
+        "gpu": "NVIDIA GeForce RTX 5080",
+        "load_sec": 8.68,
+        "baseline_vram_mib": 1056,
+        "loaded_vram_mib": 15552,
+        "peak_vram_mib": 15630,
+        "net_peak_vram_mib": 14574,
+        "net_peak_vram_gib": 14.23,
+        "free_headroom_mib": 673,
+        "buffers": {
+          "cuda0_model_mib": 13646.02,
+          "cpu_mapped_mib": [
+            272.81,
+            10986.57
+          ],
+          "cpu_token_embd_mib": 272.81,
+          "cpu_ple_mib": 10986.57,
+          "cuda0_kv_mib": 425.0,
+          "cuda0_rs_mib": 63.09,
+          "cuda0_compute_mib": 191.89,
+          "cuda0_self_total_mib": 14326.0,
+          "cuda0_self_total_gib": 13.99
+        },
+        "think_decode_tps": 127.05,
+        "nothink_decode_tps": 127.61,
+        "prefill_2k_tps": 3613.2,
+        "needle_pass": true,
+        "needle_ans": "ORBIT-7314-DELTA"
+      },
+      "Base_GSQ_RCO_IQ3_XXS": {
+        "n_ctx": 32768,
+        "file_gib": 14.4708,
+        "gpu": "NVIDIA GeForce RTX 5080",
+        "load_sec": 9.16,
+        "baseline_vram_mib": 1075,
+        "loaded_vram_mib": 15406,
+        "peak_vram_mib": 15472,
+        "net_peak_vram_mib": 14397,
+        "net_peak_vram_gib": 14.06,
+        "free_headroom_mib": 831,
+        "buffers": {
+          "cuda0_model_mib": 13373.4,
+          "cpu_mapped_mib": [
+            970.0,
+            10986.57
+          ],
+          "cpu_token_embd_mib": 970.0,
+          "cpu_ple_mib": 10986.57,
+          "cuda0_kv_mib": 425.0,
+          "cuda0_rs_mib": 63.09,
+          "cuda0_compute_mib": 191.89,
+          "cuda0_self_total_mib": 14053.38,
+          "cuda0_self_total_gib": 13.724
+        },
+        "think_decode_tps": 128.21,
+        "nothink_decode_tps": 130.2,
+        "prefill_2k_tps": 4405.1,
+        "needle_pass": true,
+        "needle_ans": "ORBIT-7314-DELTA"
+      },
+      "GSQ_Graft_Improved": {
+        "n_ctx": 32768,
+        "file_gib": 14.295,
+        "gpu": "NVIDIA GeForce RTX 5080",
+        "load_sec": 8.68,
+        "baseline_vram_mib": 1065,
+        "loaded_vram_mib": 15395,
+        "peak_vram_mib": 15471,
+        "net_peak_vram_mib": 14406,
+        "net_peak_vram_gib": 14.07,
+        "free_headroom_mib": 832,
+        "buffers": {
+          "cuda0_model_mib": 13373.4,
+          "cpu_mapped_mib": [
+            970.0,
+            10986.57
+          ],
+          "cpu_token_embd_mib": 970.0,
+          "cpu_ple_mib": 10986.57,
+          "cuda0_kv_mib": 425.0,
+          "cuda0_rs_mib": 63.09,
+          "cuda0_compute_mib": 191.89,
+          "cuda0_self_total_mib": 14053.38,
+          "cuda0_self_total_gib": 13.724
+        },
+        "think_decode_tps": 128.74,
+        "nothink_decode_tps": 120.63,
+        "prefill_2k_tps": 2487.2,
+        "needle_pass": true,
+        "needle_ans": "ORBIT-7314-DELTA"
+      },
+      "GSQ_Graft_Abliterated": {
+        "n_ctx": 32768,
+        "file_gib": 14.295,
+        "gpu": "NVIDIA GeForce RTX 5080",
+        "load_sec": 10.32,
+        "baseline_vram_mib": 1064,
+        "loaded_vram_mib": 15403,
+        "peak_vram_mib": 15469,
+        "net_peak_vram_mib": 14405,
+        "net_peak_vram_gib": 14.07,
+        "free_headroom_mib": 834,
+        "buffers": {
+          "cuda0_model_mib": 13373.4,
+          "cpu_mapped_mib": [
+            970.0,
+            10986.57
+          ],
+          "cpu_token_embd_mib": 970.0,
+          "cpu_ple_mib": 10986.57,
+          "cuda0_kv_mib": 425.0,
+          "cuda0_rs_mib": 63.09,
+          "cuda0_compute_mib": 191.89,
+          "cuda0_self_total_mib": 14053.38,
+          "cuda0_self_total_gib": 13.724
+        },
+        "think_decode_tps": 122.3,
+        "nothink_decode_tps": 127.45,
+        "prefill_2k_tps": 3959.5,
+        "needle_pass": true,
+        "needle_ans": "ORBIT-7314-DELTA"
+      },
+      "UD_Graft_EmbdBF16": {
+        "n_ctx": 32768,
+        "file_gib": 14.5613,
+        "gpu": "NVIDIA GeForce RTX 5080",
+        "load_sec": 6.7,
+        "baseline_vram_mib": 1096,
+        "loaded_vram_mib": 15573,
+        "peak_vram_mib": 15651,
+        "net_peak_vram_mib": 14555,
+        "net_peak_vram_gib": 14.21,
+        "free_headroom_mib": 652,
+        "buffers": {
+          "cuda0_model_mib": 13646.02,
+          "cpu_mapped_mib": [
+            970.0,
+            10986.57
+          ],
+          "cpu_token_embd_mib": 970.0,
+          "cpu_ple_mib": 10986.57,
+          "cuda0_kv_mib": 425.0,
+          "cuda0_rs_mib": 63.09,
+          "cuda0_compute_mib": 191.89,
+          "cuda0_self_total_mib": 14326.0,
+          "cuda0_self_total_gib": 13.99
+        },
+        "think_decode_tps": 131.18,
+        "nothink_decode_tps": 132.92,
+        "prefill_2k_tps": 3806.2,
+        "needle_pass": true,
+        "needle_ans": "ORBIT-7314-DELTA"
+      }
+    },
+    "speed_vram_c16384": {
+      "v1.0.1_UD_Graft_Improved": {
+        "n_ctx": 16384,
+        "file_gib": 13.8804,
+        "gpu": "NVIDIA GeForce RTX 5080",
+        "load_sec": 9.89,
+        "baseline_vram_mib": 1062,
+        "loaded_vram_mib": 15391,
+        "peak_vram_mib": 15478,
+        "net_peak_vram_mib": 14416,
+        "net_peak_vram_gib": 14.08,
+        "free_headroom_mib": 825,
+        "buffers": {
+          "cuda0_model_mib": 13646.02,
+          "cpu_mapped_mib": [
+            272.81,
+            10986.57
+          ],
+          "cpu_token_embd_mib": 272.81,
+          "cpu_ple_mib": 10986.57,
+          "cuda0_kv_mib": 212.5,
+          "cuda0_rs_mib": 63.09,
+          "cuda0_compute_mib": 127.22,
+          "cuda0_self_total_mib": 14048.83,
+          "cuda0_self_total_gib": 13.72
+        },
+        "think_decode_tps": 134.19,
+        "nothink_decode_tps": 133.38,
+        "prefill_2k_tps": 4209.9,
+        "needle_pass": true,
+        "needle_ans": "ORBIT-7314-DELTA"
+      },
+      "Base_GSQ_RCO_IQ3_XXS": {
+        "n_ctx": 16384,
+        "file_gib": 14.4708,
+        "gpu": "NVIDIA GeForce RTX 5080",
+        "load_sec": 11.14,
+        "baseline_vram_mib": 1061,
+        "loaded_vram_mib": 15116,
+        "peak_vram_mib": 15192,
+        "net_peak_vram_mib": 14131,
+        "net_peak_vram_gib": 13.8,
+        "free_headroom_mib": 1111,
+        "buffers": {
+          "cuda0_model_mib": 13373.4,
+          "cpu_mapped_mib": [
+            970.0,
+            10986.57
+          ],
+          "cpu_token_embd_mib": 970.0,
+          "cpu_ple_mib": 10986.57,
+          "cuda0_kv_mib": 212.5,
+          "cuda0_rs_mib": 63.09,
+          "cuda0_compute_mib": 127.22,
+          "cuda0_self_total_mib": 13776.21,
+          "cuda0_self_total_gib": 13.453
+        },
+        "think_decode_tps": 123.88,
+        "nothink_decode_tps": 129.32,
+        "prefill_2k_tps": 4490.6,
+        "needle_pass": true,
+        "needle_ans": "ORBIT-7314-DELTA"
+      },
+      "GSQ_Graft_Improved": {
+        "n_ctx": 16384,
+        "file_gib": 14.295,
+        "gpu": "NVIDIA GeForce RTX 5080",
+        "load_sec": 8.27,
+        "baseline_vram_mib": 1061,
+        "loaded_vram_mib": 15124,
+        "peak_vram_mib": 15217,
+        "net_peak_vram_mib": 14156,
+        "net_peak_vram_gib": 13.82,
+        "free_headroom_mib": 1086,
+        "buffers": {
+          "cuda0_model_mib": 13373.4,
+          "cpu_mapped_mib": [
+            970.0,
+            10986.57
+          ],
+          "cpu_token_embd_mib": 970.0,
+          "cpu_ple_mib": 10986.57,
+          "cuda0_kv_mib": 212.5,
+          "cuda0_rs_mib": 63.09,
+          "cuda0_compute_mib": 127.22,
+          "cuda0_self_total_mib": 13776.21,
+          "cuda0_self_total_gib": 13.453
+        },
+        "think_decode_tps": 127.92,
+        "nothink_decode_tps": 130.1,
+        "prefill_2k_tps": 4240.7,
+        "needle_pass": true,
+        "needle_ans": "ORBIT-7314-DELTA"
+      },
+      "GSQ_Graft_Abliterated": {
+        "n_ctx": 16384,
+        "file_gib": 14.295,
+        "gpu": "NVIDIA GeForce RTX 5080",
+        "load_sec": 8.25,
+        "baseline_vram_mib": 1086,
+        "loaded_vram_mib": 15140,
+        "peak_vram_mib": 15217,
+        "net_peak_vram_mib": 14131,
+        "net_peak_vram_gib": 13.8,
+        "free_headroom_mib": 1086,
+        "buffers": {
+          "cuda0_model_mib": 13373.4,
+          "cpu_mapped_mib": [
+            970.0,
+            10986.57
+          ],
+          "cpu_token_embd_mib": 970.0,
+          "cpu_ple_mib": 10986.57,
+          "cuda0_kv_mib": 212.5,
+          "cuda0_rs_mib": 63.09,
+          "cuda0_compute_mib": 127.22,
+          "cuda0_self_total_mib": 13776.21,
+          "cuda0_self_total_gib": 13.453
+        },
+        "think_decode_tps": 128.39,
+        "nothink_decode_tps": 130.61,
+        "prefill_2k_tps": 4412.3,
+        "needle_pass": true,
+        "needle_ans": "ORBIT-7314-DELTA"
+      },
+      "UD_Graft_EmbdBF16": {
+        "n_ctx": 16384,
+        "file_gib": 14.5613,
+        "gpu": "NVIDIA GeForce RTX 5080",
+        "load_sec": 6.74,
+        "baseline_vram_mib": 1108,
+        "loaded_vram_mib": 15425,
+        "peak_vram_mib": 15503,
+        "net_peak_vram_mib": 14395,
+        "net_peak_vram_gib": 14.06,
+        "free_headroom_mib": 800,
+        "buffers": {
+          "cuda0_model_mib": 13646.02,
+          "cpu_mapped_mib": [
+            970.0,
+            10986.57
+          ],
+          "cpu_token_embd_mib": 970.0,
+          "cpu_ple_mib": 10986.57,
+          "cuda0_kv_mib": 212.5,
+          "cuda0_rs_mib": 63.09,
+          "cuda0_compute_mib": 127.22,
+          "cuda0_self_total_mib": 14048.83,
+          "cuda0_self_total_gib": 13.72
+        },
+        "think_decode_tps": 135.33,
+        "nothink_decode_tps": 134.66,
+        "prefill_2k_tps": 4331.4,
+        "needle_pass": true,
+        "needle_ans": "ORBIT-7314-DELTA"
+      }
+    }
+  },
+  "mtp_blk40_draft": {
+    "hf_repo": "AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA",
+    "hf_path": "mtp/Qwen4-35B-A3B-MTP-blk40-Q4_K-draft.gguf",
+    "arch": "qwen4exp",
+    "mtp_block_idx": 40,
+    "include_output_head": false,
+    "tensor_count": 30,
+    "qtype_counts": {
+      "Q4_K": 17,
+      "F32": 11,
+      "BF16": 2
+    },
+    "payload_bytes": 486792192,
+    "payload_mib": 464.24,
+    "file_bytes": 497742688,
+    "file_gib": 0.4636,
+    "sha256": "63a72f248dddf80eafea6626addbad2d3d9d1b50790dcbaca59b608ee8da6844",
+    "sha256_mismatches": 0,
+    "alignment_errors": 0,
+    "verified": true
+  }
+}

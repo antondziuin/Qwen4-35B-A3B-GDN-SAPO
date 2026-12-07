@@ -1,0 +1,9 @@
+# `v1.1.0` Programmatically Verified Evaluation Ledger
+
+All JSON files in this directory are programmatically generated from raw 962-prompt evaluation JSONLs, 51,200-token WikiText-2 KLD logs, 64-prompt 2,048-token dual-mode Refusal2048 transcripts (strict & legacy classifiers; zero prompt text included), 32K NIAH logs, and local RTX 5080 telemetry logs:
+
+- `v11_master_scorecard.json`: Complete 14-model benchmark scorecard across the `Q8_0` tier (`Base Q8_0`, `v2 c10`, `v3 c05/c10/c15`) and `16 GB` GGUF tier (`UD-IQ2_M`, `UD-IQ2_S`, `Base CNIF`, `v1.1 Improved 13.88G [v2 c10]`, `v1.0.2 Abliterated 13.88G`, `v1.1 Abliterated HQ-GDN 14.12G [t16]`, plus the 3 `v3 c15` 2-bit MoE quantization ablations `Q4_K-GDN`, `HQ-GDN`, `Soup50`).
+- `paired_mcnemar_v11.json`: Exact ID-aligned two-sided paired McNemar binomial tests (`scipy.stats.binomtest` + Edwards continuity-corrected chi2) across 25 key model comparisons on all 962 items (`GPQA`, `HumanEval+`, `IFBench-Think Strict/Loose`, `IFBench-NoThink Strict/Loose`, and `Pooled 962 Strict`).
+- `phase1_v3_rlvr_summary.json`: Sanitized 15-cycle `GDN-SAPO RLVR v3` training dynamics, checkpoint probe curve (`c05 -> c10 -> c15`), and verified artifact SHA-256 checksums (`gdn_lora_v3_cycle_15.gguf` + PEFT safetensors).
+- `phase2_v31_abliteration_and_top3_shootout.json`: Variant C Phase 2 v3.1 (`mode_split` 2-pass `QR([r_NT, u_res, r_TH])`, `affinity_gamma` Top-96/256 MoE) basis diagnostics, strict-vs-legacy refusal re-audit proving closure of `v1.0.2`'s `35.94 pp` phrasing-shift gap, and the Top-3 Quant-Aware `HQ-GDN` Shootout (`t17`, `t23`, `t16`).
+- `rtx5080_telemetry_and_ablations.json`: Local NVIDIA RTX 5080 (16 GB) 32K & 16K `q8_0` KV telemetry for `v1.1 Abliterated t16 HQ-GDN 14.12 GiB`, `v3 c15` 2-bit MoE KLD ablations, controlled `GSQ-RCO-IQ3_XXS` + `token_embd=BF16` shootout, and standalone `0.4636 GiB` `blk.40` MTP draft GGUF cryptographic verification.

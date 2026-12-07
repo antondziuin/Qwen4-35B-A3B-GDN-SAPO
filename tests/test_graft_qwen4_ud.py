@@ -474,6 +474,211 @@ class TestGraftQwen4UD(unittest.TestCase):
             finally:
                 gr._close_gguf_reader(rd)
 
+    def test_donor_policy_gsq_allows_untouched_lowbit_and_rejects_grafted_forbidden(self) -> None:
+        Q = gguf.GGMLQuantizationType
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            rng_d = np.random.default_rng(777)
+            rng_s = np.random.default_rng(888)
+            specs = [
+                ("token_embd.weight", (16, 256), Q.BF16, Q.BF16),
+                ("blk.0.attn_qkv_gate.weight", (8, 256), Q.Q5_K, Q.Q5_K),
+                ("blk.0.ssm_beta_alpha.weight", (4, 256), Q.BF16, Q.BF16),
+                ("blk.0.ssm_out.weight", (8, 256), Q.Q6_K, Q.Q6_K),
+                ("blk.0.ffn_gate_exps.weight", (16, 8, 256), Q.IQ1_M, Q.Q4_0),   # untouched donor IQ1_M
+                ("blk.0.ffn_up_exps.weight", (16, 8, 256), Q.IQ2_XXS, Q.Q4_0),   # untouched donor IQ2_XXS
+                ("blk.0.ffn_down_exps.weight", (16, 8, 256), Q.IQ3_S, Q.IQ3_S),
+                ("blk.40.ffn_down_exps.weight", (16, 8, 256), Q.Q4_K, Q.Q2_K),
+                ("blk.40.ffn_gate_exps.weight", (16, 8, 256), Q.Q4_K, Q.Q2_K),
+                ("blk.40.ffn_up_exps.weight", (16, 8, 256), Q.Q4_K, Q.Q2_K),
+                ("output.weight", (16, 256), Q.Q6_K, Q.Q6_K),
+            ]
+            donor_list = [(n, sh, dq, _make_raw_tensor(sh, dq, rng_d)) for n, sh, dq, _ in specs]
+            source_list = [(n, sh, sq, _make_raw_tensor(sh, sq, rng_s)) for n, sh, _, sq in specs]
+            donor_p = tdir / "gsq_donor-00001-of-00002.gguf"
+            source_p = tdir / "gsq_source.gguf"
+            _write_synthetic_gguf(donor_p, donor_list, alignment=32)
+            _write_synthetic_gguf(source_p, source_list, alignment=32)
+
+            # 1. Default unsloth policy MUST reject donor IQ1_M/IQ2_XXS
+            with self.assertRaises(AssertionError):
+                gr.graft_gguf(
+                    donor_gguf=donor_p,
+                    source_gguf=source_p,
+                    out_gguf=tdir / "out_unsloth_fail.gguf",
+                    preset="gdn_only",
+                    shrink_blk40=True,
+                    verify=True,
+                    donor_policy="unsloth",
+                )
+
+            # 2. GSQ policy MUST PASS: preserves untouched IQ1_M/IQ2_XXS, keeps token_embd=BF16,
+            #    shrinks blk.40 Q4_K -> Q2_K, and stamps clean KV overrides!
+            out_gsq = tdir / "out_gsq_ok-00001-of-00002.gguf"
+            ov = gr.build_kv_overrides(
+                model_name="Qwen4-GSQ-Graft-Test",
+                quantized_by="AntonDziuin",
+                repo_url="https://huggingface.co/AntonDziuin/Qwen4-Test",
+                tags=["qwen4", "gsq-rco-donor"],
+            )
+            rep = gr.graft_gguf(
+                donor_gguf=donor_p,
+                source_gguf=source_p,
+                out_gguf=out_gsq,
+                preset="gdn_only",
+                shrink_blk40=True,
+                verify=True,
+                kv_overrides=ov,
+                donor_policy="gsq",
+            )
+            v = rep["verify"]
+            self.assertTrue(v["passed"])
+            self.assertEqual(v["donor_policy"], "gsq")
+            self.assertEqual(v["token_embd_type"], "BF16")
+            self.assertEqual(v["forbidden_quant_count"], 0)
+            self.assertEqual(v["donor_lowbit_preserved_count"], 2)
+            self.assertEqual(v["donor_lowbit_by_type"], {"IQ1_M": 1, "IQ2_XXS": 1})
+            self.assertEqual(v["full_source_tensors_sha256_verified"], 6)  # 3 GDN + 3 blk.40
+
+            # 3. GSQ policy MUST STILL REJECT a forbidden quant on a GRAFTED GDN tensor!
+            bad_source_list = [
+                (n, sh, Q.IQ2_XS if n == "blk.0.ssm_out.weight" else sq, _make_raw_tensor(sh, Q.IQ2_XS if n == "blk.0.ssm_out.weight" else sq, rng_s))
+                for n, sh, _, sq in specs
+            ]
+            bad_src_p = tdir / "gsq_bad_source.gguf"
+            _write_synthetic_gguf(bad_src_p, bad_source_list, alignment=32)
+            with self.assertRaises(ValueError):
+                gr.graft_gguf(
+                    donor_gguf=donor_p,
+                    source_gguf=bad_src_p,
+                    out_gguf=tdir / "out_gsq_bad.gguf",
+                    preset="gdn_only",
+                    shrink_blk40=True,
+                    verify=True,
+                    donor_policy="gsq",
+                )
+
+    def test_v11_kv_overrides_and_zero_unsloth_strings(self) -> None:
+        Q = gguf.GGMLQuantizationType
+        rng_d = np.random.default_rng(71)
+        rng_s = np.random.default_rng(72)
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            specs = [
+                ("blk.0.attn_qkv_gate.weight", (4, 256), Q.Q4_K, Q.Q4_K),
+                ("blk.0.ssm_out.weight", (4, 256), Q.Q6_K, Q.Q6_K),
+                ("blk.0.ffn_down_exps.weight", (4, 4, 256), Q.IQ3_S, Q.IQ3_S),
+            ]
+            donor_p = tdir / "donor_unsloth.gguf"
+            src_p = tdir / "src.gguf"
+            out_p = tdir / "out_v11.gguf"
+            _write_synthetic_gguf(
+                donor_p,
+                [(n, sh, dq, _make_raw_tensor(sh, dq, rng_d)) for n, sh, dq, _ in specs],
+                alignment=32,
+            )
+            _write_synthetic_gguf(
+                src_p,
+                [(n, sh, sq, _make_raw_tensor(sh, sq, rng_s)) for n, sh, _, sq in specs],
+                alignment=32,
+            )
+            ov = gr.build_kv_overrides(
+                model_name="Qwen4-35B-A3B-GDN-SAPO v1.1",
+                basename="Qwen4-35B-A3B-GDN-SAPO",
+                version="v1.1.0",
+                organization="AntonDziuin",
+                license_str="apache-2.0",
+                quantized_by="AntonDziuin",
+                repo_url="https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF",
+                tags=["qwen4", "gdn-sapo"],
+                extra_kv={"quantize.imatrix.file": "v1.1/imatrix.gguf"},
+            )
+            rep = gr.graft_gguf(
+                donor_gguf=donor_p,
+                source_gguf=src_p,
+                out_gguf=out_p,
+                preset="gdn_only",
+                shrink_blk40=False,
+                verify=True,
+                kv_overrides=ov,
+            )
+            self.assertTrue(rep["verify"]["passed"])
+            rd = gguf.GGUFReader(str(out_p), mode="r")
+            try:
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.name"), "Qwen4-35B-A3B-GDN-SAPO v1.1")
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.basename"), "Qwen4-35B-A3B-GDN-SAPO")
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.version"), "v1.1.0")
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.organization"), "AntonDziuin")
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.license"), "apache-2.0")
+                self.assertEqual(gr._read_gguf_kv_value(rd, "quantize.imatrix.file"), "v1.1/imatrix.gguf")
+                for k in rd.fields:
+                    if k.startswith("GGUF."):
+                        continue
+                    self.assertNotIn("unsloth", str(gr._read_gguf_kv_value(rd, k)).lower())
+            finally:
+                gr._close_gguf_reader(rd)
+
+    def test_hq_gdn_precision_override_flags_and_graft(self) -> None:
+        Q = gguf.GGMLQuantizationType
+        rng_d = np.random.default_rng(81)
+        rng_s = np.random.default_rng(82)
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            donor_specs = [
+                ("blk.0.attn_qkv_gate.weight", (4, 256), Q.Q4_K),
+                ("blk.0.ssm_out.weight", (4, 256), Q.Q6_K),
+                ("blk.0.ssm_beta_alpha.weight", (4, 256), Q.Q8_0),
+                ("blk.0.ffn_down_exps.weight", (4, 4, 256), Q.IQ3_S),
+            ]
+            source_specs = [
+                ("blk.0.attn_qkv_gate.weight", (4, 256), Q.Q6_K),
+                ("blk.0.ssm_out.weight", (4, 256), Q.Q8_0),
+                ("blk.0.ssm_beta_alpha.weight", (4, 256), Q.BF16),
+                ("blk.0.ffn_down_exps.weight", (4, 4, 256), Q.IQ3_S),
+            ]
+            donor_p = tdir / "donor.gguf"
+            src_p = tdir / "src_hqgdn.gguf"
+            out_p = tdir / "out_hqgdn.gguf"
+            _write_synthetic_gguf(
+                donor_p,
+                [(n, sh, dq, _make_raw_tensor(sh, dq, rng_d)) for n, sh, dq in donor_specs],
+                alignment=32,
+            )
+            _write_synthetic_gguf(
+                src_p,
+                [(n, sh, sq, _make_raw_tensor(sh, sq, rng_s)) for n, sh, sq in source_specs],
+                alignment=32,
+            )
+            ov = gr.parse_gdn_precision_override("hq_gdn")
+            self.assertEqual(ov, gr.HQ_GDN_PRECISION_OVERRIDES)
+            flags, _out_t, _embd_t = gr.build_donor_matched_quant_flags(
+                donor_p, shrink_blk40=False, gdn_precision_override=ov
+            )
+            joined = " ".join(flags)
+            self.assertIn("attn_qkv_gate\\.weight$=Q6_K", joined)
+            self.assertIn("ssm_out\\.weight$=Q8_0", joined)
+            self.assertIn("ssm_beta_alpha\\.weight$=BF16", joined)
+            with self.assertRaises(ValueError):
+                gr.parse_gdn_precision_override("attn_qkv_gate=IQ2_XS")
+
+            rep = gr.graft_gguf(
+                donor_gguf=donor_p,
+                source_gguf=src_p,
+                out_gguf=out_p,
+                preset="gdn_only",
+                shrink_blk40=False,
+                allow_dtype_change=True,
+                verify=True,
+            )
+            v = rep["verify"]
+            self.assertTrue(v["passed"])
+            self.assertEqual(v["forbidden_quant_count"], 0)
+            self.assertEqual(v["untouched_tensors_sha256_verified"], 1)
+            self.assertEqual(v["full_source_tensors_sha256_verified"], 3)
+            self.assertEqual(v["tensor_types"]["Q6_K"], 1)
+            self.assertEqual(v["tensor_types"]["Q8_0"], 1)
+            self.assertEqual(v["tensor_types"]["BF16"], 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

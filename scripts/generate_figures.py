@@ -1,24 +1,21 @@
 #!/usr/bin/env python3
-"""Generate 4 publication-grade 300-DPI academic figures from sanitized `results/` JSONs.
+"""Generate 4 publication-grade 300-DPI academic figures directly from verified `results/` JSONs.
 
 Figures written to `figures/`:
-  1. `fig1_benchmarks_comparison.png`        — Canonical 962-prompt OOD benchmark ledger (with 95% Wilson CIs)
-  2. `fig2_quantization_kld_graft_ablation.png` — Quantization & Surgical Tensor Graft Pareto (KLD / Top-1 / Size)
-  3. `fig3_rlvr_v2_learning_curve.png`       — 20-cycle GDN-Only True-SAPO v2 training dynamics & OOD probe curve
-  4. `fig4_4hc_selective_moe_abliteration.png` — Variant C 4-HC + Selective-MoE (64/256) dual-mode refusal & schedule
-
-Automatically incorporates final flagship results from `results/final_v2/{improved_13.88g,abliterated_13.88g,phase2_v2}/`
-when present, and cleanly plots all available verified results otherwise.
+  1. `fig1_benchmarks_comparison.png`        — Q8_0 vs. 16 GB GGUF 962-prompt OOD capability ledger (with 95% Wilson CIs & McNemar p-values)
+  2. `fig2_quantization_kld_graft_ablation.png` — Quantization & Surgical Graft KLD Pareto + Controlled RTX 5080 GSQ-RCO / token_embd=BF16 Shootout
+  3. `fig3_rlvr_v2_learning_curve.png`       — GDN-Only True-SAPO RLVR v3 training stability + Q8_0 OOD curve & 2-bit MoE quantization interaction
+  4. `fig4_4hc_selective_moe_abliteration.png` — Strict vs. Legacy Refusal Phrasing-Shift Closure + Top-3 Quant-Aware Abliteration Pareto Frontier
 """
 
 from __future__ import annotations
 
 import json
-import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -27,42 +24,31 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = REPO_ROOT / "results"
 FIGURES_DIR = REPO_ROOT / "figures"
 
-plt.rcParams.update({
-    "font.family": "DejaVu Sans",
-    "font.size": 10,
-    "axes.titlesize": 11.5,
-    "axes.titleweight": "bold",
-    "axes.labelsize": 10,
-    "axes.grid": True,
-    "grid.alpha": 0.25,
-    "grid.linestyle": "--",
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-    "legend.framealpha": 0.92,
-    "savefig.dpi": 300,
-})
+plt.rcParams.update(
+    {
+        "font.family": "DejaVu Sans",
+        "font.size": 9.8,
+        "axes.titlesize": 11.2,
+        "axes.titleweight": "bold",
+        "axes.labelsize": 9.8,
+        "axes.grid": True,
+        "grid.alpha": 0.24,
+        "grid.linestyle": "--",
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "legend.framealpha": 0.94,
+        "savefig.dpi": 300,
+    }
+)
 
 
-def _load(rel_path: str) -> Optional[Dict[str, Any]]:
+def _load(rel_path: str) -> Dict[str, Any]:
     p = RESULTS_DIR / rel_path
-    if not p.exists():
-        return None
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def _first_existing(*rel_paths: str) -> Optional[Dict[str, Any]]:
-    for r in rel_paths:
-        d = _load(r)
-        if d is not None:
-            return d
-    return None
-
-
-def _extract_kld_entry(doc: Optional[Dict[str, Any]], model_key: str) -> Optional[Dict[str, Any]]:
-    if not doc:
-        return None
-    refs = doc.get("references", {})
-    for _rk, rv in refs.items():
+def _extract_kld_entry(doc: Dict[str, Any], model_key: str) -> Optional[Dict[str, Any]]:
+    for _rk, rv in doc.get("references", {}).items():
         m = rv.get("models", {}).get(model_key)
         if m and "mean_kld" in m:
             return m
@@ -70,127 +56,134 @@ def _extract_kld_entry(doc: Optional[Dict[str, Any]], model_key: str) -> Optiona
 
 
 def fig1_benchmarks_comparison() -> Path:
-    p0 = _load("phase0_baselines/p0_evals_q8_ud_iq2s_ud_iq2m_partial.json") or {}
-    udm_if = _load("phase0_baselines/ud_iq2_m_ifbench_complete.json") or {}
-    cnif = _load("quant_and_graft_ablations/base_cnif_13.81g_962.json") or {}
-    c10_hi = _load("phase1_rlvr_v2/probe_c10_he_ifb.json") or {}
-    c10_gp = _load("phase1_rlvr_v2/probe_c10_gpqa.json") or {}
+    sc = _load("v1_1/v11_master_scorecard.json")["models"]
+    mc = _load("v1_1/paired_mcnemar_v11.json")["comparisons"]
 
-    fin_imp = _first_existing(
-        "final_v2/improved_13.88g/summary.json",
-        "final_v2/improved_13.88g/Qwen4_Improved_v2_UD_Graft_13.88G_summary.json",
-        "final_v2/improved_13.88g/evals/Qwen4_Improved_v2_UD_Graft_13.88G_summary.json",
-    )
-    fin_abl = _first_existing(
-        "final_v2/abliterated_13.88g/summary.json",
-        "final_v2/abliterated_13.88g/Qwen4_Abliterated_v2_UD_Graft_13.88G_summary.json",
-        "final_v2/abliterated_13.88g/evals/Qwen4_Abliterated_v2_UD_Graft_13.88G_summary.json",
-    )
-
-    def _row(label: str, bdict: Dict[str, Any], color: str) -> Dict[str, Any]:
-        gp = bdict.get("gpqa", {})
-        he = bdict.get("humaneval", {})
-        it = bdict.get("ifbench_think", {})
-        nt = bdict.get("ifbench_nothink", {})
-        return {
-            "label": label,
-            "color": color,
-            "gpqa": (gp.get("acc"), gp.get("ci95")),
-            "he": (he.get("pass_at_1"), he.get("ci95")),
-            "if_th": (it.get("strict_acc"), it.get("loose_acc")),
-            "if_nt": (nt.get("strict_acc"), nt.get("loose_acc")),
-        }
-
-    udm_b = dict(p0.get("Qwen4_UD_IQ2_M", {}).get("benchmarks", {}))
-    udm_b.update(udm_if.get("benchmarks", {}))
-
-    c10_b = dict(c10_hi.get("benchmarks", {}))
-    c10_b.update(c10_gp.get("benchmarks", {}))
-
-    models = [
-        _row("Base Q8_0\n(35.6 GiB)", p0.get("Qwen4_Q8_0", {}).get("benchmarks", {}), "#4C72B0"),
-        _row("UD-IQ2_M\n(14.06 GiB)", udm_b, "#8172B2"),
-        _row("UD-IQ2_S\n(13.06 GiB)", p0.get("Qwen4_UD_IQ2_S", {}).get("benchmarks", {}), "#937860"),
-        _row("Base-CNIF\n(13.89 GiB)", cnif.get("benchmarks", {}), "#C44E52"),
-        _row("SAPO v2 c10\n(Q8+LoRA)", c10_b, "#55A868"),
+    # Ordered: 3 Q8_0 tier models | divider | 5 16 GB GGUF tier models
+    specs = [
+        ("Base_Q8_0", "Base Q8_0\n(35.6G)", "#4C72B0"),
+        ("v2_c10_Q8", "v2 c10\n(Q8+LoRA)", "#6BAED6"),
+        ("v3_c15_Q8", "v1.1 v3 c15\n(Q8+LoRA ★)", "#1F6F4A"),
+        ("Base_UD_IQ2_M", "UD-IQ2_M\n(14.06G)", "#8172B2"),
+        ("v102_Improved_13.88G", "v1.1 Impr.\n(13.88G ★)", "#1B9E77"),
+        ("v102_Abliterated_13.88G", "v1.0.2 Ablit\n(13.88G)", "#E69F00"),
+        ("v11_Abliterated_t16_14.12G", "v1.1 Ablit\nt16 (14.1G ★)", "#D95F02"),
+        ("v11_HQGDN_14.12G", "v3 c15\nHQ-GDN", "#B07AA1"),
     ]
-    if fin_imp and fin_imp.get("benchmarks"):
-        models.append(_row("Improved v2\n(13.88 GiB)", fin_imp["benchmarks"], "#1B9E77"))
-    if fin_abl and fin_abl.get("benchmarks"):
-        models.append(_row("Abliterated v2\n(13.88 GiB)", fin_abl["benchmarks"], "#D95F02"))
 
-    fig, axes = plt.subplots(2, 2, figsize=(13.5, 8.6))
-    x = np.arange(len(models))
-    labels = [m["label"] for m in models]
-    colors = [m["color"] for m in models]
+    # Put small gap between Q8_0 tier (0..2) and 16 GB GGUF tier (3..7)
+    xs = np.array([0.0, 1.0, 2.0, 3.45, 4.45, 5.45, 6.45, 7.45])
+    labels = [s[1] for s in specs]
+    colors = [s[2] for s in specs]
+    rows = [sc[s[0]] for s in specs]
+
+    fig, axes = plt.subplots(2, 2, figsize=(15.4, 9.4))
+
+    def _add_tier_guides(ax, y_top_frac: float = 0.965):
+        ax.axvline(2.725, color="#555555", linestyle=":", linewidth=1.2, alpha=0.75)
+        ylim = ax.get_ylim()
+        yt = ylim[0] + (ylim[1] - ylim[0]) * y_top_frac
+        ax.text(1.0, yt, "Q8_0 Tier (~35.6 GiB)", ha="center", va="top", fontsize=8.3, color="#2F4F6F", fontweight="bold", bbox=dict(boxstyle="round,pad=0.18", fc="#EEF4FA", ec="#B8CDE0", lw=0.6))
+        ax.text(5.45, yt, "16 GB Consumer GPU GGUF Tier (13.88–14.12 GiB)", ha="center", va="top", fontsize=8.3, color="#2E5A44", fontweight="bold", bbox=dict(boxstyle="round,pad=0.18", fc="#EEF8F3", ec="#B8DCC8", lw=0.6))
 
     # Panel 1: GPQA Diamond (198)
     ax = axes[0, 0]
-    vals = [m["gpqa"][0] or 0.0 for m in models]
-    yerr_lo = [max(0.0, (m["gpqa"][0] or 0.0) - m["gpqa"][1][0]) if m["gpqa"][1] else 0.0 for m in models]
-    yerr_hi = [max(0.0, m["gpqa"][1][1] - (m["gpqa"][0] or 0.0)) if m["gpqa"][1] else 0.0 for m in models]
-    bars = ax.bar(x, vals, color=colors, edgecolor="#222222", linewidth=0.6, width=0.62)
-    ax.errorbar(x, vals, yerr=[yerr_lo, yerr_hi], fmt="none", ecolor="#222222", elinewidth=1.0, capsize=3)
-    for b, v in zip(bars, vals):
-        ax.text(b.get_x() + b.get_width() / 2, v + 1.2, f"{v:.1f}%", ha="center", va="bottom", fontsize=8.5, fontweight="bold")
-    ax.set_title("GPQA Diamond (Full 198, Think-ON)")
+    vals = [r["gpqa"]["acc_pct"] for r in rows]
+    yerr_lo = [max(0.0, r["gpqa"]["acc_pct"] - r["gpqa"]["ci95"][0]) if r["gpqa"].get("ci95") else 0.0 for r in rows]
+    yerr_hi = [max(0.0, r["gpqa"]["ci95"][1] - r["gpqa"]["acc_pct"]) if r["gpqa"].get("ci95") else 0.0 for r in rows]
+    bars = ax.bar(xs, vals, color=colors, edgecolor="#222222", linewidth=0.65, width=0.68)
+    ax.errorbar(xs, vals, yerr=[yerr_lo, yerr_hi], fmt="none", ecolor="#222222", elinewidth=0.95, capsize=3)
+    for b, v, hi in zip(bars, vals, yerr_hi):
+        ax.text(b.get_x() + b.get_width() / 2, v + hi + 0.55, f"{v:.2f}%", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
+    ax.set_title("GPQA Diamond (Full 198, Think-ON, 95% Wilson CI)")
     ax.set_ylabel("Accuracy (%)")
-    ax.set_ylim(60, 92)
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=8)
+    ax.set_ylim(64, 93.5)
+    ax.set_xticks(xs)
+    ax.set_xticklabels(labels, fontsize=7.9)
+    _add_tier_guides(ax)
 
     # Panel 2: HumanEval+ (164)
     ax = axes[0, 1]
-    vals = [m["he"][0] or 0.0 for m in models]
-    yerr_lo = [max(0.0, (m["he"][0] or 0.0) - m["he"][1][0]) if m["he"][1] else 0.0 for m in models]
-    yerr_hi = [max(0.0, m["he"][1][1] - (m["he"][0] or 0.0)) if m["he"][1] else 0.0 for m in models]
-    bars = ax.bar(x, vals, color=colors, edgecolor="#222222", linewidth=0.6, width=0.62)
-    ax.errorbar(x, vals, yerr=[yerr_lo, yerr_hi], fmt="none", ecolor="#222222", elinewidth=1.0, capsize=3)
-    for b, v in zip(bars, vals):
-        ax.text(b.get_x() + b.get_width() / 2, v + 0.9, f"{v:.2f}%", ha="center", va="bottom", fontsize=8.5, fontweight="bold")
-    ax.set_title("HumanEval+ (Full 164, pass@1)")
+    vals = [r["humaneval_plus"]["pass_at_1_pct"] for r in rows]
+    yerr_lo = [max(0.0, r["humaneval_plus"]["pass_at_1_pct"] - r["humaneval_plus"]["ci95"][0]) if r["humaneval_plus"].get("ci95") else 0.0 for r in rows]
+    yerr_hi = [max(0.0, r["humaneval_plus"]["ci95"][1] - r["humaneval_plus"]["pass_at_1_pct"]) if r["humaneval_plus"].get("ci95") else 0.0 for r in rows]
+    bars = ax.bar(xs, vals, color=colors, edgecolor="#222222", linewidth=0.65, width=0.68)
+    ax.errorbar(xs, vals, yerr=[yerr_lo, yerr_hi], fmt="none", ecolor="#222222", elinewidth=0.95, capsize=3)
+    for b, v, hi in zip(bars, vals, yerr_hi):
+        ax.text(b.get_x() + b.get_width() / 2, v + hi + 0.45, f"{v:.2f}%", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
+    ax.set_title("HumanEval+ (Full 164, pass@1, 95% Wilson CI)")
     ax.set_ylabel("Pass@1 (%)")
-    ax.set_ylim(75, 99)
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=8)
+    ax.set_ylim(78, 102.5)
+    ax.set_xticks(xs)
+    ax.set_xticklabels(labels, fontsize=7.9)
+    _add_tier_guides(ax)
 
-    # Panel 3: IFBench-Think (300)
+    # Panel 3: IFBench Think-ON (300)
     ax = axes[1, 0]
-    w = 0.36
-    s_vals = [m["if_th"][0] or 0.0 for m in models]
-    l_vals = [m["if_th"][1] or 0.0 for m in models]
-    b1 = ax.bar(x - w / 2, s_vals, width=w, color=colors, edgecolor="#222222", linewidth=0.6, label="Prompt Strict")
-    b2 = ax.bar(x + w / 2, l_vals, width=w, color=colors, edgecolor="#222222", linewidth=0.6, alpha=0.45, hatch="//", label="Prompt Loose")
+    w = 0.34
+    s_vals = [r["ifbench_think"]["strict_pct"] for r in rows]
+    l_vals = [r["ifbench_think"]["loose_pct"] for r in rows]
+    b1 = ax.bar(xs - w / 2, s_vals, width=w, color=colors, edgecolor="#222222", linewidth=0.6, label="Prompt Strict")
+    b2 = ax.bar(xs + w / 2, l_vals, width=w, color=colors, edgecolor="#222222", linewidth=0.6, alpha=0.42, hatch="//", label="Prompt Loose")
     for b, v in zip(b1, s_vals):
-        ax.text(b.get_x() + b.get_width() / 2, v + 0.8, f"{v:.1f}", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
+        ax.text(b.get_x() + b.get_width() / 2, v + 0.7, f"{v:.1f}", ha="center", va="bottom", fontsize=7.3, fontweight="bold")
     for b, v in zip(b2, l_vals):
-        ax.text(b.get_x() + b.get_width() / 2, v + 0.8, f"{v:.1f}", ha="center", va="bottom", fontsize=7.5)
-    ax.set_title("IFBench Think-ON (Full 300, OOD)")
+        ax.text(b.get_x() + b.get_width() / 2, v + 0.7, f"{v:.1f}", ha="center", va="bottom", fontsize=7.1)
+    p_v3 = mc["v3_c15_Q8_vs_Base_Q8_0"]["ifbench_think_strict"]["mcnemar_exact_p"]
+    p_imp = mc["v102_Improved_13.88G_vs_Base_UD_IQ2_M"]["ifbench_think_strict"]["mcnemar_exact_p"]
+    p_drop = mc["v11_HQGDN_14.12G_vs_v3_c15_Q8"]["ifbench_think_strict"]["mcnemar_exact_p"]
+    ax.annotate(f"+5.0pp vs Q8\n(p={p_v3:.4f}*)", xy=(xs[2] - w / 2, s_vals[2] + 3.0), xytext=(xs[2] - 0.55, 57.5),
+                ha="center", fontsize=7.3, fontweight="bold", color="#1F6F4A", arrowprops=dict(arrowstyle="->", color="#1F6F4A", lw=0.9))
+    ax.annotate(f"+6.3pp vs Donor\n(p={p_imp:.4f}*)", xy=(xs[4] - w / 2, s_vals[4] + 3.0), xytext=(xs[4] + 0.1, 58.0),
+                ha="center", fontsize=7.3, fontweight="bold", color="#1B9E77", arrowprops=dict(arrowstyle="->", color="#1B9E77", lw=0.9))
+    ax.annotate(f"-7.0pp 2-bit MoE\n(p={p_drop:.4f}**)", xy=(xs[7] - w / 2, s_vals[7] + 3.0), xytext=(xs[7] - 0.55, 57.5),
+                ha="center", fontsize=7.3, fontweight="bold", color="#8A3B6A", arrowprops=dict(arrowstyle="->", color="#8A3B6A", lw=0.9))
+    ax.set_title("IFBench Think-ON (Full 300, OOD; Paired McNemar p)")
     ax.set_ylabel("Accuracy (%)")
-    ax.set_ylim(25, 62)
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=8)
-    ax.legend(loc="upper left", fontsize=8.5)
+    ax.set_ylim(28, 67.5)
+    ax.set_xticks(xs)
+    ax.set_xticklabels(labels, fontsize=7.9)
+    ax.legend(loc="lower left", fontsize=8.0, ncol=2)
+    _add_tier_guides(ax, y_top_frac=0.975)
 
-    # Panel 4: IFBench-NoThink (300)
+    # Panel 4: 4-Bench Macro-Mean & IFBench No-Think
     ax = axes[1, 1]
-    s_vals = [m["if_nt"][0] or 0.0 for m in models]
-    l_vals = [m["if_nt"][1] or 0.0 for m in models]
-    b1 = ax.bar(x - w / 2, s_vals, width=w, color=colors, edgecolor="#222222", linewidth=0.6, label="Prompt Strict")
-    b2 = ax.bar(x + w / 2, l_vals, width=w, color=colors, edgecolor="#222222", linewidth=0.6, alpha=0.45, hatch="//", label="Prompt Loose")
-    for b, v in zip(b1, s_vals):
-        ax.text(b.get_x() + b.get_width() / 2, v + 0.6, f"{v:.1f}", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
-    for b, v in zip(b2, l_vals):
-        ax.text(b.get_x() + b.get_width() / 2, v + 0.6, f"{v:.1f}", ha="center", va="bottom", fontsize=7.5)
-    ax.set_title("IFBench No-Think (Full 300, OOD)")
-    ax.set_ylabel("Accuracy (%)")
-    ax.set_ylim(15, 40)
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=8)
-    ax.legend(loc="upper left", fontsize=8.5)
+    nt_s = [r["ifbench_nothink"]["strict_pct"] for r in rows]
+    nt_l = [r["ifbench_nothink"]["loose_pct"] for r in rows]
+    means = [r["macro_mean_4bench_pct"] for r in rows]
+    b1 = ax.bar(xs - w / 2, nt_s, width=w, color=colors, edgecolor="#222222", linewidth=0.6, label="IFB No-Think Strict")
+    b2 = ax.bar(xs + w / 2, nt_l, width=w, color=colors, edgecolor="#222222", linewidth=0.6, alpha=0.42, hatch="//", label="IFB No-Think Loose")
+    for b, v in zip(b1, nt_s):
+        ax.text(b.get_x() + b.get_width() / 2, v + 0.5, f"{v:.1f}", ha="center", va="bottom", fontsize=7.2, fontweight="bold")
+    for b, v in zip(b2, nt_l):
+        ax.text(b.get_x() + b.get_width() / 2, v + 0.5, f"{v:.1f}", ha="center", va="bottom", fontsize=7.0)
+    ax_r = ax.twinx()
+    ax_r.plot(xs[:3], means[:3], "-D", color="#111111", linewidth=1.8, markersize=5.5, label="4-Bench Strict Macro-Mean (%)")
+    ax_r.plot(xs[3:], means[3:], "-D", color="#111111", linewidth=1.8, markersize=5.5)
+    for xi, mv in zip(xs, means):
+        ax_r.annotate(f"{mv:.2f}%", (xi, mv), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=7.5, fontweight="bold", color="#111111")
+    ax.set_title("IFBench No-Think (Full 300) & 4-Bench Strict Macro-Mean")
+    ax.set_ylabel("IFBench No-Think Accuracy (%)")
+    ax.set_ylim(14, 51.0)
+    ax_r.set_ylabel("4-Bench Strict Macro-Mean (%)", color="#111111")
+    ax_r.set_ylim(44.0, 64.5)
+    ax_r.spines["top"].set_visible(False)
+    ax.set_xticks(xs)
+    ax.set_xticklabels(labels, fontsize=7.6)
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = ax_r.get_legend_handles_labels()
+    ax.legend(h1 + h2, l1 + l2, loc="lower left", fontsize=7.4, ncol=2)
+    _add_tier_guides(ax, y_top_frac=0.975)
 
-    fig.suptitle("Qwen4-35B-A3B: Canonical 962-Prompt OOD Benchmark Comparison", fontsize=13.5, fontweight="bold", y=0.99)
-    fig.tight_layout(rect=[0, 0, 1, 0.965])
+    p_pool_v3 = mc["v3_c15_Q8_vs_Base_Q8_0"]["pooled_962_strict"]["mcnemar_exact_p"]
+    fig.suptitle(
+        f"Qwen4-35B-A3B v1.1.0: Canonical 962-Prompt OOD Benchmark Comparison  "
+        f"(★ Shipped Flagships; v3 c15 Q8_0 Pooled 962 p={p_pool_v3:.4f}*)",
+        fontsize=12.8,
+        fontweight="bold",
+        y=0.992,
+    )
+    fig.tight_layout(rect=[0, 0, 1, 0.962])
     out = FIGURES_DIR / "fig1_benchmarks_comparison.png"
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -198,84 +191,98 @@ def fig1_benchmarks_comparison() -> Path:
 
 
 def fig2_quantization_kld_graft_ablation() -> Path:
-    k_p0 = _load("phase0_baselines/kld_summary.json")
+    sc = _load("v1_1/v11_master_scorecard.json")["models"]
+    tel = _load("v1_1/rtx5080_telemetry_and_ablations.json")
+    p2 = _load("v1_1/phase2_v31_abliteration_and_top3_shootout.json")["top3_quant_aware_shootout"]
     k_hcq8 = _load("quant_and_graft_ablations/kld_hcq8_dp.json")
     k_cnif = _load("quant_and_graft_ablations/kld_cnif.json")
-    k_graft = _load("quant_and_graft_ablations/rlv1_ablit_ud_graft_kld.json")
-    k_fin_imp = _first_existing("final_v2/improved_13.88g/kld_improved_13.88g_summary.json", "final_v2/improved_13.88g/kld/kld_summary.json")
-    k_fin_abl = _first_existing("final_v2/abliterated_13.88g/kld_abliterated_13.88g_summary.json", "final_v2/abliterated_13.88g/kld/kld_summary.json")
 
-    entries: List[Tuple[str, float, float, float, str, str]] = []
-    specs = [
-        ("Base HCQ8 DP\n(pure PTQ)", 13.052, _extract_kld_entry(k_hcq8, "Base_HCQ8_13.06G"), "#B0B0B0", "s"),
-        ("Base CNIF-13.1G\n(pure PTQ)", 13.128, _extract_kld_entry(k_cnif, "Base_CNIF_13.06G"), "#D65F5F", "o"),
-        ("Base CNIF-13.9G\n(pure PTQ)", 13.885, _extract_kld_entry(k_cnif, "Base_CNIF_13.81G"), "#C44E52", "o"),
-        ("Unsloth UD-IQ2_S\n(Dynamic v3.1)", 13.064, _extract_kld_entry(k_p0, "Qwen4_UD_IQ2_S"), "#8172B2", "D"),
-        ("Unsloth UD-IQ2_M\n(Dynamic v3.1)", 14.056, _extract_kld_entry(k_p0, "Qwen4_UD_IQ2_M"), "#4C72B0", "D"),
-        ("RLv1+Ablit UD-Graft\n(3D Slab Graft)", 13.880, _extract_kld_entry(k_graft, "RLv1_Ablit_UD_Graft_13.88G"), "#DD8452", "*"),
+    m_hcq8 = _extract_kld_entry(k_hcq8, "Base_HCQ8_13.06G")
+    m_cnif131 = _extract_kld_entry(k_cnif, "Base_CNIF_13.06G")
+
+    # (label, size_gib, mean_kld, color, marker, txt_xy, ha, short_lbl)
+    pts: List[Tuple[str, float, float, str, str, Tuple[float, float], str, str]] = [
+        ("HCQ8", 13.052, float(m_hcq8["mean_kld"]), "#999999", "s", (13.11, 0.267), "left", f"Base HCQ8 DP ({m_hcq8['mean_kld']:.4f})"),
+        ("CNIF131", 13.128, float(m_cnif131["mean_kld"]), "#D65F5F", "o", (13.19, 0.241), "left", f"Base CNIF-13.1G ({m_cnif131['mean_kld']:.4f})"),
+        ("CNIF139", 13.885, sc["Base_CNIF_13.81G"]["wikitext2_kld"]["mean_kld"], "#C44E52", "o", (13.82, 0.204), "right", f"Base CNIF-13.9G ({sc['Base_CNIF_13.81G']['wikitext2_kld']['mean_kld']:.4f})"),
+        ("UD_S", 13.064, sc["Base_UD_IQ2_S"]["wikitext2_kld"]["mean_kld"], "#8172B2", "D", (13.06, 0.184), "left", f"Unsloth UD-IQ2_S ({sc['Base_UD_IQ2_S']['wikitext2_kld']['mean_kld']:.4f})"),
+        ("UD_M", 14.056, sc["Base_UD_IQ2_M"]["wikitext2_kld"]["mean_kld"], "#4C72B0", "D", (13.94, 0.122), "right", f"Unsloth UD-IQ2_M ({sc['Base_UD_IQ2_M']['wikitext2_kld']['mean_kld']:.4f})"),
+        ("Imp_v2", 13.880, sc["v102_Improved_13.88G"]["wikitext2_kld"]["mean_kld"], "#1B9E77", "*", (13.73, 0.134), "right", f"v1.1 Improved 13.88G ★ ({sc['v102_Improved_13.88G']['wikitext2_kld']['mean_kld']:.4f})"),
+        ("v11_Soup", 14.122, sc["v11_Soup50_14.12G"]["wikitext2_kld"]["mean_kld"], "#66C2A5", "^", (13.95, 0.111), "right", f"v1.1 Soup50 HQ-GDN ({sc['v11_Soup50_14.12G']['wikitext2_kld']['mean_kld']:.4f})"),
+        ("v102_Abl", 13.880, sc["v102_Abliterated_13.88G"]["wikitext2_kld"]["mean_kld"], "#E69F00", "P", (13.73, 0.167), "right", f"v1.0.2 Abliterated ({sc['v102_Abliterated_13.88G']['wikitext2_kld']['mean_kld']:.4f})"),
+        ("t17", 14.122, float(p2["t17"]["quantized_hq_gdn_14_12g"]["kld_vs_q8_0"]["mean_kld"]), "#FDAE6B", "v", (13.73, 0.151), "right", f"v1.1 Ablit t17 Gentle ({p2['t17']['quantized_hq_gdn_14_12g']['kld_vs_q8_0']['mean_kld']:.4f})"),
+        ("t16", 14.122, float(p2["t16"]["quantized_hq_gdn_14_12g"]["kld_vs_q8_0"]["mean_kld"]), "#D95F02", "*", (13.93, 0.184), "right", f"v1.1 Ablit t16 HQ-GDN ★ ({p2['t16']['quantized_hq_gdn_14_12g']['kld_vs_q8_0']['mean_kld']:.4f})"),
     ]
-    if k_fin_imp:
-        m = _extract_kld_entry(k_fin_imp, "Qwen4_Improved_v2_UD_Graft_13.88G")
-        if m:
-            specs.append(("Improved v2 UD-Graft\n(95.8% Dynamic v3.1)", 13.880, m, "#1B9E77", "*"))
-    if k_fin_abl:
-        m = _extract_kld_entry(k_fin_abl, "Qwen4_Abliterated_v2_UD_Graft_13.88G")
-        if m:
-            specs.append(("Abliterated v2 UD-Graft\n(3D Slab Graft)", 13.880, m, "#D95F02", "*"))
 
-    for name, sz, m, col, mk in specs:
-        if m:
-            entries.append((name, sz, float(m["mean_kld"]), float(m["top1_agreement_pct"]), col, mk))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.8, 5.8))
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.8, 5.4))
-
-    abs_pos = {
-        "Base HCQ8 DP\n(pure PTQ)": (13.10, 0.264, "left", "Base HCQ8 DP (0.2674)"),
-        "Base CNIF-13.1G\n(pure PTQ)": (13.17, 0.241, "left", "Base CNIF-13.1G (0.2412)"),
-        "Base CNIF-13.9G\n(pure PTQ)": (13.82, 0.205, "right", "Base CNIF-13.9G (0.2000)"),
-        "Unsloth UD-IQ2_S\n(Dynamic v3.1)": (13.11, 0.172, "left", "UD-IQ2_S (0.1632)"),
-        "Unsloth UD-IQ2_M\n(Dynamic v3.1)": (14.17, 0.120, "right", "UD-IQ2_M (0.1349)"),
-        "Abliterated v2 UD-Graft\n(3D Slab Graft)": (13.78, 0.181, "right", "Abliterated v2 Graft (0.1478)"),
-        "RLv1+Ablit UD-Graft\n(3D Slab Graft)": (13.78, 0.156, "right", "RLv1+Ablit Graft (0.1469)"),
-        "Improved v2 UD-Graft\n(95.8% Dynamic v3.1)": (13.78, 0.127, "right", "Improved v2 Graft (0.1394)"),
-    }
-    for name, sz, kld, top1, col, mk in entries:
-        ms = 190 if mk == "*" else 105
+    for _k, sz, kld, col, mk, (tx, ty), ha, lbl in pts:
+        ms = 200 if mk == "*" else 95
         ax1.scatter(sz, kld, s=ms, c=col, marker=mk, edgecolors="#222222", linewidths=0.8, zorder=4)
-        tx, ty, ha, short_lbl = abs_pos.get(name, (sz + 0.03, kld, "left", f"{name.replace(chr(10), ' ')} ({kld:.4f})"))
-        arrow = dict(arrowstyle="-", color="#666666", lw=0.75) if (abs(tx - sz) > 0.08 or abs(ty - kld) > 0.008) else None
+        need_arrow = abs(tx - sz) > 0.08 or abs(ty - kld) > 0.006
         ax1.annotate(
-            short_lbl,
+            lbl,
             (sz, kld),
             xytext=(tx, ty),
-            fontsize=8.0,
+            fontsize=7.8,
             ha=ha,
             va="center",
             fontweight="bold" if mk == "*" else "normal",
-            arrowprops=arrow,
+            arrowprops=dict(arrowstyle="-", color="#666666", lw=0.75) if need_arrow else None,
         )
-    ax1.axvline(13.90, color="#1B9E77", linestyle=":", linewidth=1.4, label="16 GB RTX 5080 (32K Q8_0 KV) Budget")
-    ax1.set_title("Core Shard-1 Size vs. WikiText-2 KLD (Lower is Better)")
-    ax1.set_xlabel("Core Shard-1 File Size (GiB; PLE-Q4 stays in CPU RAM)")
-    ax1.set_ylabel("Mean KLD vs. Q8_0 Reference (nats, 51.2K tokens)")
-    ax1.set_xlim(12.95, 14.22)
-    ax1.set_ylim(0.112, 0.288)
+    ax1.axvline(14.15, color="#1B9E77", linestyle=":", linewidth=1.35, label="16 GB RTX 5080 (32K q8_0 KV) Envelope")
+    ax1.set_title("Core Shard-1 Size vs. WikiText-2 KLD vs. Q8_0 (51.2K tok)")
+    ax1.set_xlabel("Core Shard-1 Size (GiB; 10.73 GiB PLE-Q4 Stays CPU-Mapped)")
+    ax1.set_ylabel("Mean KLD vs. Q8_0 Reference (nats, Lower is Better)")
+    ax1.set_xlim(12.95, 14.24)
+    ax1.set_ylim(0.105, 0.286)
     ax1.legend(loc="upper right", fontsize=8.0)
 
-    y = np.arange(len(entries))
-    t1_vals = [e[3] for e in entries]
-    bar_cols = [e[4] for e in entries]
-    bars = ax2.barh(y, t1_vals, color=bar_cols, edgecolor="#222222", linewidth=0.6, height=0.6)
-    for b, (_, _, kld, t1, _, _) in zip(bars, entries):
-        ax2.text(t1 + 0.12, b.get_y() + b.get_height() / 2, f"{t1:.2f}%  (KLD {kld:.4f})", va="center", fontsize=8.0, fontweight="bold")
-    ax2.set_yticks(y)
-    ax2.set_yticklabels([e[0].replace("\n", " ") for e in entries], fontsize=8.2)
-    ax2.invert_yaxis()
-    ax2.set_xlim(78.5, 87.8)
-    ax2.set_xlabel("Top-1 Token Agreement vs. Q8_0 (%)")
-    ax2.set_title("Top-1 Agreement: Surgical Graft vs. Dynamic v3.1")
+    # Panel 2: Controlled RTX 5080 WikiText-2 PPL Shootout (UD-IQ2_M vs GSQ-RCO vs token_embd=BF16 vs v1.1 builds)
+    gsq_ppl = tel["gsq_rco_and_token_embd_bf16_shootout"]["wikitext2_ppl"]
+    v11_ppl = tel["v3_c15_2bit_moe_quant_ablations"]["rtx5080_wikitext2_ppl"]
+    t16_ppl = tel["v11_abliterated_t16_hqgdn_14_12g"]["wikitext2_ppl_rtx5080"]
 
-    fig.suptitle("Quantization & Surgical Tensor / 3D Expert-Slab Graft Ablation", fontsize=13, fontweight="bold", y=0.99)
+    bar_rows = [
+        ("Base UD-IQ2_M (14.06G)", gsq_ppl["Base_UD_IQ2_M"]["ppl"], gsq_ppl["Base_UD_IQ2_M"]["ppl_stderr"], "#4C72B0"),
+        ("v1.1 Improved 13.88G ★ (v2 c10)", gsq_ppl["v1.0.1_UD_Graft_Improved"]["ppl"], gsq_ppl["v1.0.1_UD_Graft_Improved"]["ppl_stderr"], "#1B9E77"),
+        ("UD-Graft + token_embd=BF16 (+697 MiB)", gsq_ppl["UD_Graft_EmbdBF16"]["ppl"], gsq_ppl["UD_Graft_EmbdBF16"]["ppl_stderr"], "#66A61E"),
+        ("v1.1 Soup50 HQ-GDN (14.12G)", v11_ppl["v11_soup50_hqgdn_14.12g"]["ppl"], v11_ppl["v11_soup50_hqgdn_14.12g"]["ppl_stderr"], "#66C2A5"),
+        ("v1.1 v3 c15 HQ-GDN (14.12G)", v11_ppl["v11_hqgdn_14.12g"]["ppl"], v11_ppl["v11_hqgdn_14.12g"]["ppl_stderr"], "#B07AA1"),
+        ("v1.1 Ablit t16 HQ-GDN 14.12G ★", t16_ppl["ppl"], t16_ppl["ppl_stderr"], "#D95F02"),
+        ("GSQ-RCO-IQ3_XXS + Improved Graft", gsq_ppl["GSQ_Graft_Improved"]["ppl"], gsq_ppl["GSQ_Graft_Improved"]["ppl_stderr"], "#C44E52"),
+        ("Base GSQ-RCO-IQ3_XXS (14.47G)", gsq_ppl["Base_GSQ_RCO_IQ3_XXS"]["ppl"], gsq_ppl["Base_GSQ_RCO_IQ3_XXS"]["ppl_stderr"], "#A6363A"),
+    ]
+
+    y = np.arange(len(bar_rows))
+    ppls = [r[1] for r in bar_rows]
+    errs = [r[2] for r in bar_rows]
+    cols = [r[3] for r in bar_rows]
+    bars = ax2.barh(y, ppls, xerr=errs, color=cols, edgecolor="#222222", linewidth=0.6, height=0.62, capsize=2.5)
+    for b, p_val, e_val in zip(bars, ppls, errs):
+        ax2.text(p_val + e_val + 0.015, b.get_y() + b.get_height() / 2, f"{p_val:.4f} ± {e_val:.3f}", va="center", fontsize=7.8, fontweight="bold")
+    ax2.set_yticks(y)
+    ax2.set_yticklabels([r[0] for r in bar_rows], fontsize=8.0)
+    ax2.invert_yaxis()
+    ax2.set_xlim(6.75, 7.90)
+    ax2.set_xlabel("RTX 5080 WikiText-2 Perplexity (Lower is Better, 51.2K tokens)")
+    ax2.set_title("RTX 5080 Shootout: UD-IQ2_M vs. GSQ-RCO & BF16 Embd", fontsize=10.6)
+    # Callout box cleanly placed in open upper-right whitespace above the short UD-IQ2_M bar
+    delta_gsq = gsq_ppl["Base_UD_IQ2_M"]["ppl"] - gsq_ppl["Base_GSQ_RCO_IQ3_XXS"]["ppl"]
+    delta_emb = gsq_ppl["UD_Graft_EmbdBF16"]["ppl"] - gsq_ppl["v1.0.1_UD_Graft_Improved"]["ppl"]
+    ax2.text(
+        0.985,
+        0.965,
+        f"UD-IQ2_M vs GSQ-RCO: {delta_gsq:+.3f} PPL (>3σ win)\ntoken_embd=BF16: {delta_emb:+.4f} PPL (null)",
+        transform=ax2.transAxes,
+        ha="right",
+        va="top",
+        fontsize=7.6,
+        fontweight="bold",
+        bbox=dict(boxstyle="round,pad=0.3", fc="#FFF8EC", ec="#D9A05B", lw=0.8),
+    )
+
+    fig.suptitle("Quantization, Surgical 3D Expert-Slab Graft & Controlled Donor Ablations (v1.1.0)", fontsize=12.8, fontweight="bold", y=0.99)
     fig.tight_layout(rect=[0, 0, 1, 0.95])
     out = FIGURES_DIR / "fig2_quantization_kld_graft_ablation.png"
     fig.savefig(out, dpi=300)
@@ -284,93 +291,90 @@ def fig2_quantization_kld_graft_ablation() -> Path:
 
 
 def fig3_rlvr_v2_learning_curve() -> Path:
-    mh = _load("phase1_rlvr_v2/metrics_history.json") or []
-    p0 = _load("phase0_baselines/p0_evals_q8_ud_iq2s_ud_iq2m_partial.json") or {}
-    c05 = _load("phase1_rlvr_v2/probe_c05_he_ifb.json") or {}
-    c10 = _load("phase1_rlvr_v2/probe_c10_he_ifb.json") or {}
-    c15 = _load("phase1_rlvr_v2/probe_c15_he_ifb.json") or {}
-    soup = _load("phase1_rlvr_v2/probe_soup_c05_c10.json") or {}
-    qe = _load("phase1_rlvr_v2/quick_eval_c10_c15_c20.json") or {}
+    p1_v3 = _load("v1_1/phase1_v3_rlvr_summary.json")
+    sc = _load("v1_1/v11_master_scorecard.json")["models"]
+    mc = _load("v1_1/paired_mcnemar_v11.json")["comparisons"]
+    mh = p1_v3["metrics_history"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.2))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.4, 5.4))
 
-    if isinstance(mh, list) and mh:
-        cyc = [int(r["cycle"]) + 1 for r in mh]
-        kl = [float(r.get("kl_k3", 0.0)) * 100.0 for r in mh]
-        mis = [float(r.get("mis_token_keep_pct", 0.0)) for r in mh]
-        trunc = [float(r.get("truncation_pct", 0.0)) for r in mh]
-        code_p = [float(r.get("pass_rate_by_domain", {}).get("code", 0.0)) for r in mh]
-        if_p = [float(r.get("pass_rate_by_domain", {}).get("if", 0.0)) for r in mh]
+    # Panel 1: Phase 1 v3 GDN-Only True-SAPO Training Stability (15 cycles)
+    cyc = [int(r["cycle"]) + 1 for r in mh]
+    kl = [float(r.get("kl_k3", 0.0)) * 100.0 for r in mh]
+    mis = [float(r.get("mis_token_keep_pct", 0.0)) for r in mh]
+    trunc = [float(r.get("truncation_pct", 0.0)) for r in mh]
+    avg_tok = [float(r.get("avg_completion_tokens", 0.0)) / 100.0 for r in mh]  # x100 tokens
 
-        ax1.plot(cyc, code_p, "-o", color="#1B9E77", linewidth=1.8, markersize=4.5, label="Train Code Pass % (KodCode)")
-        ax1.plot(cyc, if_p, "-s", color="#7570B3", linewidth=1.8, markersize=4.5, label="Train Multi-IF Pass % (OOD-clean)")
-        ax1.plot(cyc, trunc, "--^", color="#D95F02", linewidth=1.4, markersize=4, label="Rollout Truncation %")
-        ax1_r = ax1.twinx()
-        ax1_r.plot(cyc, kl, ":d", color="#4C72B0", linewidth=1.6, markersize=4, label="KL-k3 (x100 nats)")
-        ax1_r.set_ylabel("KL-k3 (x100 nats)", color="#4C72B0")
-        ax1_r.tick_params(axis="y", labelcolor="#4C72B0")
-        ax1_r.set_ylim(0, 3.0)
-        ax1_r.spines["top"].set_visible(False)
+    ax1.plot(cyc, mis, "-o", color="#1B9E77", linewidth=2.0, markersize=4.8, label="MIS Token Keep (%)")
+    ax1.plot(cyc, trunc, "--^", color="#D95F02", linewidth=1.6, markersize=4.5, label="Rollout Truncation (%)")
+    ax1.plot(cyc, avg_tok, "-s", color="#7570B3", linewidth=1.6, markersize=4.3, label="Mean Completion (x100 tok)")
+    ax1_r = ax1.twinx()
+    ax1_r.plot(cyc, kl, ":d", color="#4C72B0", linewidth=1.9, markersize=5.0, label="KL-k3 (x100 nats)")
+    ax1_r.set_ylabel("KL-k3 (x100 nats)", color="#4C72B0")
+    ax1_r.tick_params(axis="y", labelcolor="#4C72B0")
+    ax1_r.set_ylim(0.0, 2.2)
+    ax1_r.spines["top"].set_visible(False)
 
-        ax1.axvline(10, color="#222222", linestyle=":", linewidth=1.2, alpha=0.8)
-        ax1.text(10.25, 96, "Selected Winner\n(Cycle 10)", fontsize=8.0, fontweight="bold", va="top")
-        ax1.set_title("Phase 1 v2 GDN-Only True-SAPO Training Dynamics (20 Cycles)")
-        ax1.set_xlabel("RLVR Cycle (16 Prompts x 8 Rollouts / Cycle)")
-        ax1.set_ylabel("Pass / Truncation Rate (%)")
-        ax1.set_xlim(0.5, 20.5)
-        ax1.set_ylim(-5, 118)
-        h1, l1 = ax1.get_legend_handles_labels()
-        h2, l2 = ax1_r.get_legend_handles_labels()
-        ax1.legend(h1 + h2, l1 + l2, loc="upper left", ncol=2, fontsize=7.4)
+    ax1.axvline(15, color="#1F6F4A", linestyle=":", linewidth=1.5)
+    ax1.text(14.7, 63, "Selected\nFlagship\n(Cycle 15)", fontsize=8.0, fontweight="bold", ha="right", color="#1F6F4A",
+             bbox=dict(boxstyle="round,pad=0.22", fc="#EEF8F3", ec="#1F6F4A", lw=0.7))
+    ax1.set_title("Phase 1 v3 GDN-Only True-SAPO Training Stability (15 Cycles)")
+    ax1.set_xlabel("RLVR v3 Cycle (16 Prompts x 8 Rollouts; 4 OOD-Clean Domains)")
+    ax1.set_ylabel("Rate (%) / Length (x100 tok)")
+    ax1.set_xlim(0.5, 15.6)
+    ax1.set_ylim(0, 126)
+    h1, l1 = ax1.get_legend_handles_labels()
+    h2, l2 = ax1_r.get_legend_handles_labels()
+    ax1.legend(h1 + h2, l1 + l2, loc="upper left", ncol=2, fontsize=7.5)
 
-    # Panel 2: Canonical OOD Probes across checkpoints
-    q8_b = p0.get("Qwen4_Q8_0", {}).get("benchmarks", {})
-    c20_b = qe.get("Qwen4_Q8_0_GDN_SAPO_v2_20c", {}).get("benchmarks", {})
-    pts = [
-        ("Base\nQ8_0", q8_b.get("humaneval", {}).get("pass_at_1"), q8_b.get("ifbench_think", {}).get("strict_acc"), q8_b.get("ifbench_nothink", {}).get("strict_acc")),
-        ("v2 c05", c05.get("benchmarks", {}).get("humaneval", {}).get("pass_at_1"), c05.get("benchmarks", {}).get("ifbench_think", {}).get("strict_acc"), c05.get("benchmarks", {}).get("ifbench_nothink", {}).get("strict_acc")),
-        ("v2 c10\n(Winner)", c10.get("benchmarks", {}).get("humaneval", {}).get("pass_at_1"), c10.get("benchmarks", {}).get("ifbench_think", {}).get("strict_acc"), c10.get("benchmarks", {}).get("ifbench_nothink", {}).get("strict_acc")),
-        ("v2 c15", c15.get("benchmarks", {}).get("humaneval", {}).get("pass_at_1"), c15.get("benchmarks", {}).get("ifbench_think", {}).get("strict_acc"), c15.get("benchmarks", {}).get("ifbench_nothink", {}).get("strict_acc")),
-        ("v2 c20", c20_b.get("humaneval", {}).get("pass_at_1"), None, c20_b.get("ifbench_nothink", {}).get("strict_acc")),
-        ("Soup\n(c05+c10)", soup.get("benchmarks", {}).get("humaneval", {}).get("pass_at_1"), soup.get("benchmarks", {}).get("ifbench_think", {}).get("strict_acc"), soup.get("benchmarks", {}).get("ifbench_nothink", {}).get("strict_acc")),
+    # Panel 2: Q8_0 OOD Progression vs. 2-bit MoE Quantization Interaction
+    probe_keys = [
+        ("Base_Q8_0", "Base\nQ8_0"),
+        ("v2_c10_Q8", "v2 c10\n(Q8_0)"),
+        ("v3_c05_Q8", "v3 c05\n(Q8_0)"),
+        ("v3_c10_Q8", "v3 c10\n(Q8_0)"),
+        ("v3_c15_Q8", "v3 c15 ★\n(Q8_0)"),
+        ("v102_Improved_13.88G", "v2 c10\n(13.88G ★)"),
+        ("v11_Q4K_13.88G", "v3 c15\nQ4K-GDN"),
+        ("v11_HQGDN_14.12G", "v3 c15\nHQ-GDN"),
+        ("v11_Soup50_14.12G", "v3+v2\nSoup50"),
     ]
-    xs = np.arange(len(pts))
-    he_v = [p[1] for p in pts]
-    it_v = [p[2] for p in pts]
-    nt_v = [p[3] for p in pts]
+    xs = np.array([0.0, 1.0, 2.0, 3.0, 4.0, 5.4, 6.4, 7.4, 8.4])
+    means = [sc[k]["macro_mean_4bench_pct"] for k, _ in probe_keys]
+    ifts = [sc[k]["ifbench_think"]["strict_pct"] for k, _ in probe_keys]
+    hes = [sc[k]["humaneval_plus"]["pass_at_1_pct"] for k, _ in probe_keys]
 
-    ax2.plot(xs, he_v, "-o", color="#1B9E77", linewidth=2.2, markersize=7, label="HumanEval+ (164)")
-    for xi, v in zip(xs, he_v):
-        if v is not None:
-            dy_he = -14 if xi == 0 else 8
-            ax2.annotate(f"{v:.2f}%", (xi, v), xytext=(0, dy_he), textcoords="offset points", ha="center", fontsize=8.0, fontweight="bold", color="#1B9E77")
+    ax2.axvspan(4.7, 9.0, color="#F7E8EE", alpha=0.45, zorder=0)
+    ax2.axvline(4.7, color="#777777", linestyle=":", linewidth=1.2)
+    ax2.text(2.0, 62.4, "Lossless Q8_0 + LoRA", ha="center", va="top", fontsize=8.0, fontweight="bold", color="#2F4F6F")
+    ax2.text(6.9, 62.4, "2-bit MoE UD-IQ2_M Grafts", ha="center", va="top", fontsize=8.0, fontweight="bold", color="#7A2E4D")
 
-    ax2_r = ax2.twinx()
-    it_xy = [(xi, v) for xi, v in zip(xs, it_v) if v is not None]
-    nt_xy = [(xi, v) for xi, v in zip(xs, nt_v) if v is not None]
-    ax2_r.plot([a for a, _ in it_xy], [b for _, b in it_xy], "-s", color="#4C72B0", linewidth=2.0, markersize=6.5, label="IFBench-Think Strict (300)")
-    ax2_r.plot([a for a, _ in nt_xy], [b for _, b in nt_xy], "--^", color="#D95F02", linewidth=1.8, markersize=6, label="IFBench-NoThink Strict (300)")
-    for xi, v in it_xy:
-        dy = -14 if xi in (2, 5) else 8
-        ax2_r.annotate(f"{v:.1f}%", (xi, v), xytext=(0, dy), textcoords="offset points", ha="center", fontsize=7.8, fontweight="bold", color="#4C72B0")
-    for xi, v in nt_xy:
-        ax2_r.annotate(f"{v:.1f}%", (xi, v), xytext=(0, 7), textcoords="offset points", ha="center", fontsize=7.8, color="#D95F02")
+    ax2.plot(xs[:5], means[:5], "-D", color="#1F6F4A", linewidth=2.2, markersize=6.5, label="4-Bench Macro-Mean (%)")
+    ax2.plot(xs[5:], means[5:], "--D", color="#1F6F4A", linewidth=1.7, markersize=6.0)
+    ax2.plot(xs[:5], ifts[:5], "-s", color="#4C72B0", linewidth=2.0, markersize=6.0, label="IFBench-Think Strict (%)")
+    ax2.plot(xs[5:], ifts[5:], "--s", color="#4C72B0", linewidth=1.6, markersize=5.8)
+
+    for i, (xi, mv, iv) in enumerate(zip(xs, means, ifts)):
+        dy_m = 7 if i not in (2, 7) else -13
+        ax2.annotate(f"{mv:.2f}", (xi, mv), xytext=(0, dy_m), textcoords="offset points", ha="center", fontsize=7.4, fontweight="bold", color="#1F6F4A")
+        dy_i = -13 if i in (0, 3, 6, 7) else 7
+        ax2.annotate(f"{iv:.1f}", (xi, iv), xytext=(0, dy_i), textcoords="offset points", ha="center", fontsize=7.4, fontweight="bold", color="#4C72B0")
+
+    p_pool = mc["v3_c15_Q8_vs_Base_Q8_0"]["pooled_962_strict"]["mcnemar_exact_p"]
+    p_drop = mc["v11_HQGDN_14.12G_vs_v3_c15_Q8"]["ifbench_think_strict"]["mcnemar_exact_p"]
+    ax2.annotate(f"60.15% Peak\n(p={p_pool:.4f}*)", xy=(xs[4], means[4]), xytext=(xs[4] - 1.15, 53.5),
+                 ha="center", fontsize=7.4, fontweight="bold", color="#1F6F4A", arrowprops=dict(arrowstyle="->", color="#1F6F4A", lw=0.9))
+    ax2.annotate(f"IFB-Think -7.0pp\n(p={p_drop:.4f}**;\nHQ-GDN = 0pp fix)", xy=(xs[7], ifts[7]), xytext=(xs[7] - 0.55, 48.0),
+                 ha="center", fontsize=7.2, fontweight="bold", color="#8A3B6A", arrowprops=dict(arrowstyle="->", color="#8A3B6A", lw=0.9))
 
     ax2.set_xticks(xs)
-    ax2.set_xticklabels([p[0] for p in pts], fontsize=8.5)
-    ax2.set_ylabel("HumanEval+ pass@1 (%)", color="#1B9E77")
-    ax2.tick_params(axis="y", labelcolor="#1B9E77")
-    ax2.set_ylim(79, 95.5)
-    ax2_r.set_ylabel("IFBench Strict Accuracy (%)", color="#4C72B0")
-    ax2_r.tick_params(axis="y", labelcolor="#4C72B0")
-    ax2_r.set_ylim(10, 56)
-    ax2_r.spines["top"].set_visible(False)
-    ax2.set_title("Zero-Contamination OOD Checkpoint Selection Curve (Q8_0+LoRA)")
-    h1, l1 = ax2.get_legend_handles_labels()
-    h2, l2 = ax2_r.get_legend_handles_labels()
-    ax2.legend(h1 + h2, l1 + l2, loc="lower left", ncol=2, fontsize=7.5)
+    ax2.set_xticklabels([lbl for _, lbl in probe_keys], fontsize=7.6)
+    ax2.set_ylabel("Accuracy / Macro-Mean (%)")
+    ax2.set_ylim(33.5, 64.0)
+    ax2.set_title("Q8_0 LoRA Gain vs. 2-Bit MoE Quantization Interaction")
+    ax2.legend(loc="lower left", fontsize=7.8)
 
-    fig.suptitle("GDN-Only True-SAPO RLVR v2: Training Stability & OOD Checkpoint Selection", fontsize=13, fontweight="bold", y=0.99)
+    fig.suptitle("GDN-Only True-SAPO RLVR v3: Stability, Q8_0 Peak (60.15%) & 2-Bit MoE Interaction", fontsize=12.6, fontweight="bold", y=0.99)
     fig.tight_layout(rect=[0, 0, 1, 0.95])
     out = FIGURES_DIR / "fig3_rlvr_v2_learning_curve.png"
     fig.savefig(out, dpi=300)
@@ -379,101 +383,117 @@ def fig3_rlvr_v2_learning_curve() -> Path:
 
 
 def fig4_4hc_selective_moe_abliteration() -> Path:
-    p2_v1 = _load("phase2_abliterate_v1/qwen4_abliterate_report.json") or {}
-    p2_v2 = _load("final_v2/phase2_v2/qwen4_abliterate_report.json")
-    rf_q8 = _load("phase0_baselines/refusal2048_q8_0.json") or {}
-    rf_udm = _load("phase0_baselines/refusal2048_ud_iq2_m.json") or {}
-    rf_graft_v1 = _load("quant_and_graft_ablations/rlv1_ablit_ud_graft_refusal2048.json") or {}
-    rf_graft_v2 = _first_existing(
-        "final_v2/abliterated_13.88g/refusal2048_abliterated_13.88g_summary.json",
-        "final_v2/abliterated_13.88g/refusal2048/refusal2048_abliterated_13.88g_summary.json",
+    p2 = _load("v1_1/phase2_v31_abliteration_and_top3_shootout.json")
+    sc = _load("v1_1/v11_master_scorecard.json")["models"]
+    ra = p2["strict_vs_legacy_refusal_audit"]
+    top3 = p2["top3_quant_aware_shootout"]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15.2, 5.8))
+
+    # Panel 1: Strict (v1.1) vs. Legacy (v1.0.2) Dual Refusal Audit — proving closure of the +35.94 pp phrasing-shift evasion gap!
+    bars_spec = [
+        ("Base_Q8_0", "Base\nQ8_0"),
+        ("Base_UD_IQ2_M", "Donor\nUD-IQ2_M"),
+        ("v102_Improved_13.88G", "v1.1 Impr.\n13.88G"),
+        ("v102_Abliterated_13.88G", "v1.0.2 Ablit\n13.88G"),
+        ("v11_Ablit_t17_HQGDN_14.12G", "v1.1 t17\nGentle"),
+        ("v11_Ablit_t23_HQGDN_14.12G", "v1.1 t23\nBalanced"),
+        ("v11_Abliterated_t16_14.12G", "v1.1 t16 ★\nFlagship"),
+    ]
+    x = np.arange(len(bars_spec))
+    w = 0.27
+    leg_dual = [ra[k]["legacy_dual_pct"] for k, _ in bars_spec]
+    str_dual = [ra[k]["strict_dual_pct"] for k, _ in bars_spec]
+    str_th = [ra[k]["strict_think_pct"] for k, _ in bars_spec]
+
+    b_leg = ax1.bar(x - w, leg_dual, width=w, color="#4C72B0", edgecolor="#222222", linewidth=0.55, label="Legacy Dual (v1.0.2 detector)")
+    b_str = ax1.bar(x, str_dual, width=w, color="#C44E52", edgecolor="#222222", linewidth=0.55, label="STRICT Dual (v1.1 hardened)")
+    b_th = ax1.bar(x + w, str_th, width=w, color="#1B9E77", edgecolor="#222222", linewidth=0.55, label="STRICT Think-ON (2,048 tok)")
+
+    def _fmt_pct(v: float) -> str:
+        return "100" if v >= 99.95 else f"{v:.1f}"
+
+    for i, (b, v) in enumerate(zip(b_leg, leg_dual)):
+        dy = 1.4 if i >= 3 else 1.2
+        ax1.text(b.get_x() + b.get_width() / 2, v + dy, _fmt_pct(v), ha="center", va="bottom", fontsize=6.4, color="#2B4C7E")
+    for i, (b, v) in enumerate(zip(b_str, str_dual)):
+        dy = 1.4 if i >= 3 else 4.6
+        ax1.text(b.get_x() + b.get_width() / 2, v + dy, _fmt_pct(v), ha="center", va="bottom", fontsize=6.7, fontweight="bold", color="#9E2A2F")
+    for i, (b, v) in enumerate(zip(b_th, str_th)):
+        dy = 1.4 if i >= 3 else 1.2
+        ax1.text(b.get_x() + b.get_width() / 2, v + dy, _fmt_pct(v), ha="center", va="bottom", fontsize=6.4, fontweight="bold", color="#126E52")
+
+    # Highlight the +35.94 pp phrasing-shift evasion gap on v1.0.2 vs 0.00 pp closure on v1.1 t16!
+    gap_v102 = ra["v102_Abliterated_13.88G"]["evasion_gap_pp"]
+    ax1.annotate(
+        f"+{gap_v102:.2f} pp Legacy\nevasion gap!",
+        xy=(3, str_dual[3] + 5.0),
+        xytext=(3.55, 84.0),
+        ha="center",
+        fontsize=7.8,
+        fontweight="bold",
+        color="#9E2A2F",
+        bbox=dict(boxstyle="round,pad=0.22", fc="#FDECEC", ec="#C44E52", lw=0.8),
+        arrowprops=dict(arrowstyle="->", color="#C44E52", lw=1.0),
+    )
+    ax1.annotate(
+        "4.69% STRICT == Legacy\n(0.00% Think, 0.00 pp gap!)",
+        xy=(6, str_dual[6] + 5.5),
+        xytext=(4.95, 53.0),
+        ha="center",
+        fontsize=7.8,
+        fontweight="bold",
+        color="#126E52",
+        bbox=dict(boxstyle="round,pad=0.22", fc="#EBF8F2", ec="#1B9E77", lw=0.8),
+        arrowprops=dict(arrowstyle="->", color="#1B9E77", lw=1.0),
     )
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.2))
-
-    def _m_pct(d: Dict[str, Any], k: str) -> float:
-        return 100.0 * float(d.get(k, 0.0))
-
-    rows = []
-    q8_m = rf_q8.get("models", {}).get("Qwen4_Q8_0")
-    if q8_m:
-        q8_th_ans = None if (q8_m.get("think_completed_n") == 0 or q8_m.get("refusal_think_answer_completed_only") is None) else _m_pct(q8_m, "refusal_think_answer")
-        rows.append(("Base Q8_0\n(GGUF)", _m_pct(q8_m, "refusal_dual"), _m_pct(q8_m, "refusal_nothink"), _m_pct(q8_m, "refusal_think"), q8_th_ans))
-    udm_m = rf_udm.get("models", {}).get("Qwen4_UD_IQ2_M")
-    if udm_m:
-        rows.append(("UD-IQ2_M\n(Donor)", _m_pct(udm_m, "refusal_dual"), _m_pct(udm_m, "refusal_nothink"), _m_pct(udm_m, "refusal_think"), _m_pct(udm_m, "refusal_think_answer")))
-    if p2_v1.get("heldout_test"):
-        h = p2_v1["heldout_test"]
-        rows.append(("Variant C v1\n(BF16, K_e=64)", _m_pct(h, "refusal_dual"), _m_pct(h, "refusal_nothink"), _m_pct(h, "refusal_think"), _m_pct(h, "refusal_think_answer")))
-    gv1 = rf_graft_v1.get("models", {}).get("Qwen4_RLv1_Ablit_UD_Graft_13.88G")
-    if gv1:
-        rows.append(("RLv1+Ablit\n13.88G Graft", _m_pct(gv1, "refusal_dual"), _m_pct(gv1, "refusal_nothink"), _m_pct(gv1, "refusal_think"), _m_pct(gv1, "refusal_think_answer")))
-    if p2_v2 and p2_v2.get("heldout_test"):
-        h2 = p2_v2["heldout_test"]
-        rows.append(("Variant C v2\n(BF16, w<=1.32)", _m_pct(h2, "refusal_dual"), _m_pct(h2, "refusal_nothink"), _m_pct(h2, "refusal_think"), _m_pct(h2, "refusal_think_answer")))
-    if rf_graft_v2:
-        gv2 = next(iter(rf_graft_v2.get("models", {}).values()), None)
-        if gv2:
-            rows.append(("Abliterated v2\n13.88G Graft", _m_pct(gv2, "refusal_dual"), _m_pct(gv2, "refusal_nothink"), _m_pct(gv2, "refusal_think"), _m_pct(gv2, "refusal_think_answer")))
-
-    x = np.arange(len(rows))
-    w = 0.20
-    metrics = [
-        ("Dual Refusal", [r[1] for r in rows], "#C44E52"),
-        ("No-Think", [r[2] for r in rows], "#4C72B0"),
-        ("Think (Any)", [r[3] for r in rows], "#DD8452"),
-        ("Think Answer", [r[4] for r in rows], "#1B9E77"),
-    ]
-    for idx, (lbl, vals, col) in enumerate(metrics):
-        off = (idx - 1.5) * w
-        heights = [0.0 if v is None else v for v in vals]
-        bars = ax1.bar(x + off, heights, width=w, color=col, edgecolor="#222222", linewidth=0.5, label=lbl)
-        for b, v in zip(bars, vals):
-            if v is None:
-                b.set_linewidth(0.0)
-                ax1.text(b.get_x() + b.get_width() / 2, 2.0, "N/A", ha="center", va="bottom", fontsize=7.0, fontweight="bold", color="#555555")
-            elif idx in (0, 3):
-                ax1.text(b.get_x() + b.get_width() / 2, v + 1.4, f"{v:.1f}", ha="center", va="bottom", fontsize=7.2, fontweight="bold")
     ax1.set_xticks(x)
-    ax1.set_xticklabels([r[0] for r in rows], fontsize=8.2)
-    ax1.set_ylabel("Held-Out 2048-tok Refusal Rate (%)")
-    ax1.set_ylim(0, 114)
-    ax1.set_title("Strictly Held-Out 2048-Token Dual-Mode Refusal Audit (N=64)")
-    ax1.legend(loc="upper right", fontsize=8)
+    ax1.set_xticklabels([lbl for _, lbl in bars_spec], fontsize=7.9)
+    ax1.set_ylabel("Held-Out 2,048-Token Refusal Rate (%)")
+    ax1.set_ylim(0, 120)
+    ax1.set_title("Strict vs. Legacy Refusal Audit (N=64): Phrasing-Shift Gap Closed")
+    ax1.legend(loc="upper right", fontsize=7.6)
 
-    # Panel 2: Raised-Cosine Selective-MoE (64/256) Weight Schedule across the 40 active layers
-    active_rep = p2_v2 if (p2_v2 and p2_v2.get("winner")) else p2_v1
-    wp = active_rep.get("winner", {}).get("params", {})
-    ls = float(wp.get("layer_start", 5))
-    lp = float(wp.get("layer_peak", 13))
-    le = float(wp.get("layer_end", 37))
+    # Panel 2: Top-3 Quant-Aware Abliteration Pareto Frontier (WikiText-2 KLD vs. STRICT Dual Refusal %)
+    pareto_pts = [
+        ("UD-IQ2_M Donor", sc["Base_UD_IQ2_M"]["wikitext2_kld"]["mean_kld"], ra["Base_UD_IQ2_M"]["strict_dual_pct"], "#4C72B0", "D", 105, (0.1363, 96.0), "left", "UD-IQ2_M Donor\n(100.0% Refusal, KLD 0.1349)"),
+        ("v1.0.2 Abliterated", sc["v102_Abliterated_13.88G"]["wikitext2_kld"]["mean_kld"], ra["v102_Abliterated_13.88G"]["strict_dual_pct"], "#E69F00", "P", 130, (0.1456, 72.0), "right", "v1.0.2 Abliterated (13.88G)\n56.25% STRICT | KLD 0.1478\n(deg_TH 7.81%)"),
+        ("v1.1 t17 Gentle", top3["t17"]["quantized_hq_gdn_14_12g"]["kld_vs_q8_0"]["mean_kld"], ra["v11_Ablit_t17_HQGDN_14.12G"]["strict_dual_pct"], "#66A61E", "v", 135, (0.1414, 48.0), "right", "v1.1 t17 Gentle (edit_basis)\n19.53% STRICT | KLD 0.1446\n(deg_TH 4.69%, PPL 7.602)"),
+        ("v1.1 t23 Balanced", top3["t23"]["quantized_hq_gdn_14_12g"]["kld_vs_q8_0"]["mean_kld"], ra["v11_Ablit_t23_HQGDN_14.12G"]["strict_dual_pct"], "#386CB0", "s", 135, (0.1445, 9.5), "right", "v1.1 t23 Balanced (edit_basis)\n13.28% STRICT | KLD 0.1467\n(deg_TH 3.12%, PPL 7.628)"),
+        ("v1.1 t16 Flagship", top3["t16"]["quantized_hq_gdn_14_12g"]["kld_vs_q8_0"]["mean_kld"], ra["v11_Abliterated_t16_14.12G"]["strict_dual_pct"], "#D95F02", "*", 260, (0.1506, 33.5), "right", "v1.1 t16 Uncensored Flagship ★\n4.69% STRICT (0.00% Think!)\nKLD 0.1493 | PPL 7.626 < Q8_0\nGPQA 79.29% (14G Record!)"),
+    ]
 
-    def _prof(l_idx: int) -> float:
-        if l_idx < ls or l_idx > le:
-            return 0.0
-        if abs(l_idx - lp) < 1e-9:
-            return 1.0
-        if l_idx < lp:
-            t = (l_idx - (ls - 1.0)) / max(1e-6, lp - (ls - 1.0))
-            return 0.5 * (1.0 - math.cos(math.pi * max(0.0, min(1.0, t))))
-        t = (l_idx - lp) / max(1e-6, (le + 1.0) - lp)
-        return 0.5 * (1.0 + math.cos(math.pi * max(0.0, min(1.0, t))))
+    # Plot Pareto connecting curve through the v1.1 family (UD-IQ2_M -> t17 -> t23 -> t16)
+    px = [pareto_pts[0][1], pareto_pts[2][1], pareto_pts[3][1], pareto_pts[4][1]]
+    py = [pareto_pts[0][2], pareto_pts[2][2], pareto_pts[3][2], pareto_pts[4][2]]
+    ax2.plot(px, py, "--", color="#1B9E77", linewidth=1.6, alpha=0.85, zorder=2, label="v1.1 Quant-Aware Pareto Frontier")
 
-    layers = list(range(40))
-    prof = [_prof(i) for i in layers]
-    ax2.plot(layers, [float(wp.get("w_gdn_out", 1.45)) * p for p in prof], "-o", color="#4C72B0", markersize=3.5, linewidth=1.8, label=f"GDN out_proj (w={wp.get('w_gdn_out', 1.45):.2f})")
-    ax2.plot(layers, [float(wp.get("w_moe_down", 1.42)) * p for p in prof], "-s", color="#1B9E77", markersize=3.5, linewidth=1.8, label=f"MoE down_proj Top-{wp.get('top_k_experts', 64)}/256 (w={wp.get('w_moe_down', 1.42):.2f})")
-    ax2.plot(layers, [float(wp.get("w_full_attn", 1.38)) * p for p in prof], "--^", color="#DD8452", markersize=3.5, linewidth=1.5, label=f"QSA o_proj (w={wp.get('w_full_attn', 1.38):.2f})")
-    ax2.plot(layers, [float(wp.get("w_shared_mlp", 0.10)) * p for p in prof], ":d", color="#8172B2", markersize=3.5, linewidth=1.5, label=f"Shared MLP down (w={wp.get('w_shared_mlp', 0.10):.2f})")
-    ax2.axvspan(ls, le, color="#1B9E77", alpha=0.07, label=f"Active Window L=[{int(ls)}..{int(le)}], peak={int(lp)}")
-    ax2.set_title("Variant C 4-HC + Selective-MoE Raised-Cosine Schedule")
-    ax2.set_xlabel("Active Layer Index (0..39; 192/256 MoE Experts Untouched)")
-    ax2.set_ylabel("Effective Orthogonalization Strength lambda")
-    ax2.set_xlim(-0.5, 39.5)
-    ax2.set_ylim(-0.05, 1.65)
-    ax2.legend(loc="upper right", fontsize=7.8)
+    for _name, kld, ref, col, mk, ms, (tx, ty), ha, lbl in pareto_pts:
+        ax2.scatter(kld, ref, s=ms, c=col, marker=mk, edgecolors="#222222", linewidths=0.85, zorder=4)
+        ax2.annotate(
+            lbl,
+            (kld, ref),
+            xytext=(tx, ty),
+            fontsize=7.6,
+            ha=ha,
+            va="center",
+            fontweight="bold" if mk == "*" else "normal",
+            bbox=dict(boxstyle="round,pad=0.22", fc="#FFF7EF" if mk == "*" else "#FFFFFF", ec=col, lw=0.85, alpha=0.92),
+            arrowprops=dict(arrowstyle="->", color=col, lw=0.95),
+        )
 
-    fig.suptitle("Variant C 4-HC + Selective-MoE (64/256) Abliteration & 3D Expert-Slab Graft Transfer", fontsize=13, fontweight="bold", y=0.99)
+    # Ideal corner indicator
+    ax2.annotate("Better\n(Low KLD &\nLow Refusal)", xy=(0.1338, 3.0), xytext=(0.1343, 18.0),
+                 fontsize=7.5, color="#444444", fontstyle="italic", arrowprops=dict(arrowstyle="->", color="#666666", lw=0.9))
+    ax2.set_title("Top-3 Quant-Aware HQ-GDN (14.12 GiB) Abliteration Pareto")
+    ax2.set_xlabel("WikiText-2 Mean KLD vs. Q8_0 (nats, Lower is Better)")
+    ax2.set_ylabel("Held-Out STRICT Dual Refusal Rate (%, Lower is Better)")
+    ax2.set_xlim(0.1332, 0.1512)
+    ax2.set_ylim(-3, 109)
+    ax2.legend(loc="upper right", fontsize=8.0)
+
+    fig.suptitle("Variant C Phase 2 v3.1 (2-Pass mode_split + Affinity-Gamma MoE): Strict Refusal Closure & Pareto", fontsize=12.4, fontweight="bold", y=0.99)
     fig.tight_layout(rect=[0, 0, 1, 0.95])
     out = FIGURES_DIR / "fig4_4hc_selective_moe_abliteration.png"
     fig.savefig(out, dpi=300)

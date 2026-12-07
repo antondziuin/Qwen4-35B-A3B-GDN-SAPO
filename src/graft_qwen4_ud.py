@@ -61,6 +61,8 @@ from qwen4_abliteration_math import (  # noqa: E402
 )
 
 FORBIDDEN_QUANT_TYPES = frozenset({"IQ1_S", "IQ1_M", "Q1_0", "IQ2_XXS", "IQ2_XS"})
+GSQ_DONOR_ALLOWED_LOWBIT = frozenset({"IQ1_M", "IQ2_XXS", "IQ2_XS"})
+VALID_DONOR_POLICIES = ("unsloth", "gsq")
 _SYNTHETIC_READER_KEYS = frozenset({"GGUF.version", "GGUF.tensor_count", "GGUF.kv_count"})
 _BLK_RE = re.compile(r"^blk\.(\d+)\.(.+)$")
 _GDN_LORA_TAILS = frozenset({"attn_qkv_gate.weight", "ssm_beta_alpha.weight", "ssm_out.weight"})
@@ -81,6 +83,7 @@ class TensorGraftOp:
 class GraftPlan:
     preset: str
     shrink_blk40: bool
+    donor_policy: str = "unsloth"
     ops: List[TensorGraftOp] = field(default_factory=list)
     by_name: Dict[str, TensorGraftOp] = field(default_factory=dict)
 
@@ -154,14 +157,27 @@ def _tensor_flat_u8(t: Any) -> np.ndarray:
 def build_kv_overrides(
     *,
     model_name: Optional[str] = None,
+    basename: Optional[str] = None,
+    version: Optional[str] = None,
+    organization: Optional[str] = None,
+    license_str: Optional[str] = None,
     quantized_by: Optional[str] = None,
     repo_url: Optional[str] = None,
     tags: Optional[Sequence[str]] = None,
+    extra_kv: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Build validated GGUF KV metadata overrides while preserving donor attribution keys."""
     ov: Dict[str, Any] = {}
     if model_name is not None and str(model_name).strip():
         ov["general.name"] = str(model_name).strip()
+    if basename is not None and str(basename).strip():
+        ov["general.basename"] = str(basename).strip()
+    if version is not None and str(version).strip():
+        ov["general.version"] = str(version).strip()
+    if organization is not None and str(organization).strip():
+        ov["general.organization"] = str(organization).strip()
+    if license_str is not None and str(license_str).strip():
+        ov["general.license"] = str(license_str).strip()
     if quantized_by is not None and str(quantized_by).strip():
         ov["general.quantized_by"] = str(quantized_by).strip()
     if repo_url is not None and str(repo_url).strip():
@@ -170,6 +186,11 @@ def build_kv_overrides(
         clean_tags = [str(t).strip() for t in tags if str(t).strip()]
         if clean_tags:
             ov["general.tags"] = clean_tags
+    if extra_kv:
+        for k, v in extra_kv.items():
+            ks = str(k).strip()
+            if ks:
+                ov[ks] = v
     return ov
 
 
@@ -317,12 +338,16 @@ def plan_graft(
     extra_graft_patterns: Sequence[str] = (),
     num_active_layers: int = 40,
     allow_dtype_change: bool = False,
+    donor_policy: str = "unsloth",
 ) -> GraftPlan:
     """Build and strictly validate the per-tensor graft plan."""
     preset_norm = str(preset).strip().lower()
     valid_presets = ("gdn_only", "gdn_and_abliterated", "abliterated_only", "custom")
     if preset_norm not in valid_presets:
         raise ValueError(f"Unsupported graft preset {preset!r}; expected one of {valid_presets}")
+    policy_norm = str(donor_policy).strip().lower()
+    if policy_norm not in VALID_DONOR_POLICIES:
+        raise ValueError(f"Unsupported donor_policy {donor_policy!r}; expected one of {VALID_DONOR_POLICIES}")
 
     recipe: Optional[Dict[str, Any]] = None
     if preset_norm in ("gdn_and_abliterated", "abliterated_only"):
@@ -336,7 +361,7 @@ def plan_graft(
         )
 
     source_by_name = {t.name: t for t in source_reader.tensors}
-    plan = GraftPlan(preset=preset_norm, shrink_blk40=bool(shrink_blk40))
+    plan = GraftPlan(preset=preset_norm, shrink_blk40=bool(shrink_blk40), donor_policy=policy_norm)
 
     n_gdn_matched = 0
     n_ablit_matched = 0
@@ -387,11 +412,6 @@ def plan_graft(
                 f"Shape mismatch on grafted tensor {name!r}: donor={d_shape} vs source={s_shape}"
             )
 
-        if s_t.tensor_type.name in FORBIDDEN_QUANT_TYPES:
-            raise ValueError(
-                f"Source tensor {name!r} uses forbidden quant type {s_t.tensor_type.name}"
-            )
-
         # Full-source overrides splice if explicitly requested (e.g. custom or blk40_shrink)
         is_pure_splice = (
             splice_experts is not None
@@ -400,6 +420,19 @@ def plan_graft(
             and "gdn_lora" not in reasons
             and "abliterate_2d" not in reasons
         )
+
+        if s_t.tensor_type.name in FORBIDDEN_QUANT_TYPES:
+            allow_gsq_splice = (
+                policy_norm == "gsq"
+                and is_pure_splice
+                and s_t.tensor_type == d_t.tensor_type
+                and s_t.tensor_type.name in GSQ_DONOR_ALLOWED_LOWBIT
+            )
+            if not allow_gsq_splice:
+                raise ValueError(
+                    f"Source tensor {name!r} uses forbidden quant type {s_t.tensor_type.name} "
+                    f"(donor_policy={policy_norm!r})"
+                )
 
         if is_pure_splice:
             assert splice_experts is not None
@@ -471,10 +504,14 @@ def verify_graft(
     expected_tensor_count: Optional[int] = None,
     require_graft_diff: bool = True,
     kv_overrides: Optional[Dict[str, Any]] = None,
+    donor_policy: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Cryptographic SHA-256 self-verifier over EVERY tensor, EVERY 3D expert slab, KV metadata, & alignment."""
     t0 = time.perf_counter()
     overrides = dict(kv_overrides or {})
+    policy_norm = str(donor_policy or plan.donor_policy or "unsloth").strip().lower()
+    if policy_norm not in VALID_DONOR_POLICIES:
+        raise ValueError(f"Unsupported donor_policy {policy_norm!r}; expected one of {VALID_DONOR_POLICIES}")
     rd_d = gguf.GGUFReader(str(donor_gguf), mode="r")
     rd_s = gguf.GGUFReader(str(source_gguf), mode="r")
     rd_o = gguf.GGUFReader(str(out_gguf), mode="r")
@@ -531,7 +568,9 @@ def verify_graft(
         donor_by_name = {t.name: t for t in rd_d.tensors}
 
         forbidden_found: List[str] = []
+        donor_lowbit_preserved: Counter[str] = Counter()
         type_counts: Counter[str] = Counter()
+        token_embd_type: Optional[str] = None
         donor_bytes_kept = 0
         source_bytes_grafted = 0
         blk40_donor_bytes = 0
@@ -549,10 +588,22 @@ def verify_graft(
             name = op.name
             d_t = donor_by_name[name]
             o_t = out_by_name[name]
-            type_counts[o_t.tensor_type.name] += 1
+            dt_name = o_t.tensor_type.name
+            type_counts[dt_name] += 1
+            if name == "token_embd.weight":
+                token_embd_type = dt_name
 
-            if o_t.tensor_type.name in FORBIDDEN_QUANT_TYPES:
-                forbidden_found.append(f"{name}={o_t.tensor_type.name}")
+            if dt_name in FORBIDDEN_QUANT_TYPES:
+                allowed_gsq_lowbit = (
+                    policy_norm == "gsq"
+                    and dt_name in GSQ_DONOR_ALLOWED_LOWBIT
+                    and op.mode in ("donor", "splice_3d")
+                    and o_t.tensor_type == d_t.tensor_type
+                )
+                if allowed_gsq_lowbit:
+                    donor_lowbit_preserved[dt_name] += 1
+                else:
+                    forbidden_found.append(f"{name}={dt_name}({op.mode})")
             if int(o_t.data_offset) % alignment != 0:
                 raise AssertionError(
                     f"Tensor {name!r} data_offset ({o_t.data_offset}) not aligned to {alignment} bytes"
@@ -656,12 +707,15 @@ def verify_graft(
         report = {
             "passed": True,
             "preset": plan.preset,
+            "donor_policy": policy_norm,
             "shrink_blk40": plan.shrink_blk40,
             "donor_gguf": str(donor_gguf),
             "source_gguf": str(source_gguf),
             "out_gguf": str(out_gguf),
             "alignment": alignment,
-            "kv_keys_verified": len(d_keys),
+            "kv_keys_verified": len(expected_keys),
+            "kv_keys_overridden": sorted(overrides.keys()),
+            "token_embd_type": token_embd_type,
             "tensor_count": len(rd_o.tensors),
             "untouched_tensors_sha256_verified": untouched_verified,
             "full_source_tensors_sha256_verified": full_source_verified,
@@ -679,6 +733,8 @@ def verify_graft(
             "size_delta_mib": round((out_sz - donor_sz) / (1024 ** 2), 2),
             "blk40_bytes_saved_mib": round((blk40_donor_bytes - blk40_out_bytes) / (1024 ** 2), 2),
             "forbidden_quant_count": 0,
+            "donor_lowbit_preserved_count": sum(donor_lowbit_preserved.values()),
+            "donor_lowbit_by_type": dict(sorted(donor_lowbit_preserved.items())),
             "tensor_types": dict(sorted(type_counts.items())),
             "verify_wall_sec": round(time.perf_counter() - t0, 2),
         }
@@ -714,6 +770,7 @@ def graft_gguf(
     expected_tensor_count: Optional[int] = None,
     require_graft_diff: bool = True,
     kv_overrides: Optional[Dict[str, Any]] = None,
+    donor_policy: str = "unsloth",
 ) -> Dict[str, Any]:
     """Stream-graft modified tensors & 3D expert slabs from `source_gguf` onto `donor_gguf` (`<2 GB` RAM)."""
     t0 = time.perf_counter()
@@ -735,6 +792,7 @@ def graft_gguf(
             extra_graft_patterns=extra_graft_patterns,
             num_active_layers=num_active_layers,
             allow_dtype_change=allow_dtype_change,
+            donor_policy=donor_policy,
         )
         counts = plan.summary_counts()
         print(f"[Graft Plan] preset={preset} shrink_blk40={shrink_blk40} -> {counts}", flush=True)
@@ -836,6 +894,7 @@ def graft_gguf(
             expected_tensor_count=expected_tensor_count,
             require_graft_diff=require_graft_diff,
             kv_overrides=kv_overrides,
+            donor_policy=donor_policy,
         )
         result["verify"] = verify_rep
     return result
@@ -980,17 +1039,62 @@ def restamp_gguf_metadata(
     return rep
 
 
+HQ_GDN_PRECISION_OVERRIDES: Dict[str, str] = {
+    "attn_qkv_gate.weight": "Q6_K",
+    "ssm_out.weight": "Q8_0",
+    "ssm_beta_alpha.weight": "BF16",
+}
+
+
+def parse_gdn_precision_override(spec: Optional[str]) -> Optional[Dict[str, str]]:
+    """Parse `--gdn-precision-override` ('hq_gdn' preset or 'tail=DTYPE,...' mapping)."""
+    if spec is None or not str(spec).strip():
+        return None
+    s = str(spec).strip()
+    if s.lower() in ("hq_gdn", "hq-gdn", "hqgdn"):
+        return dict(HQ_GDN_PRECISION_OVERRIDES)
+    out: Dict[str, str] = {}
+    for item in s.split(","):
+        part = item.strip()
+        if not part:
+            continue
+        if "=" not in part:
+            raise ValueError(f"Invalid GDN precision override {part!r}; expected tail=DTYPE or 'hq_gdn'")
+        tail, dt = [x.strip() for x in part.split("=", 1)]
+        if not tail.endswith(".weight"):
+            tail = tail + ".weight"
+        if tail not in _GDN_LORA_TAILS:
+            raise ValueError(f"Unsupported GDN tail {tail!r}; expected one of {sorted(_GDN_LORA_TAILS)}")
+        dt_up = dt.upper()
+        if dt_up in FORBIDDEN_QUANT_TYPES:
+            raise ValueError(f"Forbidden quant type {dt_up!r} in GDN precision override for {tail!r}")
+        out[tail] = dt_up
+    return out or None
+
+
 def build_donor_matched_quant_flags(
     donor_gguf: Path,
     shrink_blk40: bool = True,
+    gdn_precision_override: Optional[Dict[str, str]] = None,
 ) -> Tuple[List[str], str, str]:
     """Emit compact grouped `llama-quantize --tensor-type` flags matching every quantized tensor in `donor_gguf`.
 
     Groups `blk.<L>.<tail>` by `(tail, dtype)` so CLI length stays `<2 KB` (well under Windows 32K limit!)
-    while matching 100.00% of donor tensor dtypes on `blk.0..39` and shrinking unused `blk.40` MoE to `Q2_K`
+    while matching 100.00% of donor tensor dtypes on `blk.0..39` (applying optional `gdn_precision_override`
+    to active GDN tensors) and shrinking unused `blk.40` MoE to `Q2_K`
     (keeping `blk.40` non-exps at `Q4_K` / `BF16` / `F32` exact).
     """
     from collections import defaultdict
+
+    gdn_ov: Dict[str, str] = {}
+    for tail, dt in (gdn_precision_override or {}).items():
+        t_norm = tail if tail.endswith(".weight") else f"{tail}.weight"
+        dt_up = str(dt).strip().upper()
+        if t_norm not in _GDN_LORA_TAILS:
+            raise ValueError(f"Unsupported GDN tail {t_norm!r}; expected one of {sorted(_GDN_LORA_TAILS)}")
+        if dt_up in FORBIDDEN_QUANT_TYPES:
+            raise ValueError(f"Forbidden quant type {dt_up!r} in gdn_precision_override for {t_norm!r}")
+        gdn_ov[t_norm] = dt_up
 
     rd = gguf.GGUFReader(str(donor_gguf), mode="r")
     try:
@@ -1021,7 +1125,11 @@ def build_donor_matched_quant_flags(
                 continue
             m = _BLK_RE.match(name)
             if m is not None:
-                by_tail[m.group(2)][dtype_name].append(int(m.group(1)))
+                layer_idx = int(m.group(1))
+                tail = m.group(2)
+                if 0 <= layer_idx < 40 and tail in gdn_ov:
+                    dtype_name = gdn_ov[tail]
+                by_tail[tail][dtype_name].append(layer_idx)
             else:
                 non_blk.append((name, dtype_name))
 
@@ -1052,8 +1160,9 @@ def build_donor_matched_quant_cmd(
     shrink_blk40: bool = True,
     threads: int = 16,
     llama_dir: Path = _DEFAULT_LLAMA_DIR,
+    gdn_precision_override: Optional[Dict[str, str]] = None,
 ) -> List[str]:
-    """Build exact `llama-quantize` command to produce `--source-gguf` matching `donor_gguf` dtypes (+ shrunk blk.40)."""
+    """Build exact `llama-quantize` command to produce `--source-gguf` matching `donor_gguf` dtypes (+ shrunk blk.40 & optional GDN precision overrides)."""
     bin_dir = Path(llama_dir) / "build" / "bin"
     if os.name == "nt":
         rel = bin_dir / "Release"
@@ -1062,7 +1171,11 @@ def build_donor_matched_quant_cmd(
         quant_exe = str(bin_dir / "llama-quantize.exe")
     else:
         quant_exe = str(bin_dir / "llama-quantize")
-    flags, out_type, embd_type = build_donor_matched_quant_flags(donor_gguf, shrink_blk40=shrink_blk40)
+    flags, out_type, embd_type = build_donor_matched_quant_flags(
+        donor_gguf,
+        shrink_blk40=shrink_blk40,
+        gdn_precision_override=gdn_precision_override,
+    )
     return [
         quant_exe,
         "--imatrix", str(imatrix_path),
@@ -1187,6 +1300,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         default="gdn_only",
     )
     ap.add_argument(
+        "--donor-policy",
+        type=str,
+        choices=list(VALID_DONOR_POLICIES),
+        default="unsloth",
+        help="Quant guard policy: 'unsloth' forbids IQ1/IQ2_XXS/IQ2_XS everywhere; 'gsq' permits RCO's intentional IQ1_M/IQ2_XXS/IQ2_XS on untouched donor MoE layers while keeping strict checks on grafted tensors.",
+    )
+    ap.add_argument(
         "--graft-tensors",
         type=str,
         nargs="*",
@@ -1220,9 +1340,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--skip-verify", action="store_true", help="Skip cryptographic post-write SHA-256 verification")
     ap.add_argument("--report-json", type=Path, default=None, help="Optional JSON path for graft/verification report")
     ap.add_argument("--model-name", type=str, default=None, help="Override general.name in output GGUF KV metadata")
+    ap.add_argument("--basename", type=str, default=None, help="Override general.basename in output GGUF KV metadata")
+    ap.add_argument("--version", type=str, default=None, help="Override general.version in output GGUF KV metadata")
+    ap.add_argument("--organization", type=str, default=None, help="Override general.organization in output GGUF KV metadata")
+    ap.add_argument("--license", dest="license_str", type=str, default=None, help="Override general.license in output GGUF KV metadata")
     ap.add_argument("--quantized-by", type=str, default="AntonDziuin", help="Override general.quantized_by (pass empty string to keep donor)")
     ap.add_argument("--repo-url", type=str, default=None, help="Override general.repo_url in output GGUF KV metadata")
     ap.add_argument("--tags", type=str, nargs="*", default=None, help="Override general.tags (comma-separated or repeated)")
+    ap.add_argument("--extra-kv", type=str, action="append", default=None, help="Additional KEY=VALUE string KV override(s)")
     ap.add_argument("--restamp-only", action="store_true", help="Losslessly re-stamp KV metadata on --donor-gguf -> --out-gguf without modifying tensor payloads")
     args = ap.parse_args(argv)
 
@@ -1235,11 +1360,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     parsed_tags = _parse_extra_patterns(args.tags) if args.tags is not None else None
+    parsed_extra_kv: Dict[str, str] = {}
+    for item in args.extra_kv or ():
+        if "=" not in item:
+            ap.error(f"--extra-kv must be KEY=VALUE, got {item!r}")
+        k, v = item.split("=", 1)
+        parsed_extra_kv[k.strip()] = v.strip()
     kv_overrides = build_kv_overrides(
         model_name=args.model_name,
+        basename=args.basename,
+        version=args.version,
+        organization=args.organization,
+        license_str=args.license_str,
         quantized_by=args.quantized_by if args.quantized_by else None,
         repo_url=args.repo_url,
         tags=parsed_tags,
+        extra_kv=parsed_extra_kv or None,
     )
 
     if args.restamp_only:
@@ -1274,6 +1410,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         expected_tensor_count=args.expected_tensor_count,
         require_graft_diff=not args.allow_zero_diff,
         kv_overrides=kv_overrides or None,
+        donor_policy=args.donor_policy,
     )
     if args.report_json is not None:
         args.report_json.parent.mkdir(parents=True, exist_ok=True)

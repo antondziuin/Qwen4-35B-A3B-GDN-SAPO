@@ -1,254 +1,248 @@
 # Qwen4-35B-A3B: GDN-Only True-SAPO RLVR, 4-HC Selective-MoE Abliteration, and Surgical 3D Expert-Slab GGUF Grafting
 
-> **Status (`v1.0.2` Stable · `v1.1` In Active Training):** `v1.0.2` is fully evaluated (962 benchmark items + RTX 5080 telemetry) and ready for production use today. **`v1.1` is currently in training** — targeting GPQA overthinking reduction, stronger `IFBench No-Think`, `alpha_shared=0` / `affinity^gamma` abliteration with reproducible `edit_basis.safetensors`, and a 32 GB Blackwell `.basalt` + `DFlash 2` edition.
+> **Release `v1.1.0` Stable:** Full 962-prompt OOD evaluations, strict-vs-legacy refusal re-audits, Top-3 quant-aware abliteration shootout, controlled donor ablations (`GSQ-RCO` & `token_embd=BF16`), and RTX 5080 telemetry are complete and verified (`56/56` CPU unit tests passing). Highlights: **`v3 cycle_15` LoRA hits `60.15%` macro-mean on `Q8_0` (`p = 0.0279*` pooled 962)**, **`v1.1 Abliterated t16 HQ-GDN` (`14.12 GiB`) cuts STRICT Dual Refusal `56.25% -> 4.69%` (`0.00%` Think, `0.00 pp` phrasing-shift gap) while setting an all-time 14G GPQA record (`79.29%`)**, and **`v1.1 Improved` (`13.88 GiB`) keeps our zero-regression `v2 c10` flagship (`58.57%`, `+6.33 pp` IFBench-Think `p = 0.0370*`)** alongside `3 × 1.03 MiB` reproducible `edit_basis.safetensors`, a standalone `0.46 GiB` `blk.40` MTP draft, and a lossless `.basalt` splicer!
 
-Reproducible open-source toolkit, cryptographic verification suite, and empirical evaluation ledger for upgrading **`Qwen/Qwen4-35B-A3B`** (`qwen4exp`: 40 active layers with 30 Gated DeltaNet + 10 QSA full-attention, 4-branch Hyper-Connections, 256 routed MoE experts, and a 38.15 GiB Layer-1 Per-Layer Embedding table) into two **16 GB VRAM** (`13.880 GiB` active core + `10.73 GiB` CPU-pinned PLE-Q4 shard; `115–136 tok/s` on RTX 5080 at 32K `q8_0` KV) Apache-2.0 flagship releases that **match lossless `Q8_0` (statistically indistinguishable on paired McNemar, `p = 0.403` / `1.000`) and outperform the `180 MiB` larger `UD-IQ2_M` donor** (significantly on IFBench-Think: `+6.33 pp`, unadjusted two-sided exact McNemar `p = 0.0370*`) across the full canonical 962-prompt OOD benchmark suite:
+Reproducible open-source toolkit, cryptographic verification suite, reproducible `edit_basis` artifacts, and empirical evaluation ledger for upgrading **`Qwen/Qwen4-35B-A3B`** (`qwen4exp`: 40 active layers with 30 Gated DeltaNet + 10 QSA full-attention, 4-branch Hyper-Connections, 256 routed MoE experts, and a 38.15 GiB Layer-1 Per-Layer Embedding table) across both **lossless `Q8_0` / `BF16`** and **16 GB consumer GPU GGUF** tiers:
 
 - **GitHub Repository**: [`https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO`](https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO)
-- **Improved Flagship (16 GB HF GGUF)**: [`https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF`](https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF) (`58.57%` 4-bench macro-mean: `+2.14 pp` vs `UD-IQ2_M`, `+0.70 pp` vs lossless `Q8_0`; `KLD 0.13937`; `60/60` 32K NIAH)
-- **Abliterated / Uncensored Flagship (16 GB HF GGUF)**: [`https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF`](https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF) (`58.02%` 4-bench macro-mean: `+1.59 pp` vs `UD-IQ2_M`, `+0.15 pp` vs lossless `Q8_0`; `91.46%` HumanEval+; `20.31%` held-out Refusal2048 Dual / `4.69%` overall [`5.77%` completed-only] Think Answer; `KLD 0.14783`; `60/60` 32K NIAH)
-- **Standalone Drop-In `cycle_10` LoRA Adapter (PEFT + GGUF)**: [`https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA`](https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA) (`+2.44 pp` HumanEval+ -> `91.46%`, `+2.33 pp` IFBench-Think -> `42.0% / 51.0%` on lossless `Q8_0`; `71.50 MiB` GGUF LoRA + root PEFT safetensors)
+- **Standalone Drop-In LoRA + MTP Draft Repo (`v1.1.0`)**: [`https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA`](https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA) — flagship **`gdn_lora_v3_cycle_15.gguf`** + root PEFT (`60.15%` `Q8_0` macro-mean, `+5.00 pp` IFBench-Think `p=0.0357*`, `+2.49 pp` Pooled-962 `p=0.0279*`), legacy `gdn_lora_cycle_10.gguf` for 2-bit `UD-IQ2_M` grafters, and standalone `mtp/Qwen4-35B-A3B-MTP-blk40-Q4_K-draft.gguf` (`0.4636 GiB`).
+- **Improved Flagship (`16 GB` HF GGUF — Zero Regression)**: [`https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF`](https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF) — keeps `v2 c10` `13.8804 GiB` core + `10.73 GiB` CPU-mapped `PLE-Q4` (`58.57%` macro-mean, `+2.15 pp` vs `UD-IQ2_M`, `+6.33 pp` IFBench-Think `p=0.0370*`, `KLD 0.13937`, `60/60` 32K NIAH, `134–136 tok/s` on RTX 5080).
+- **Abliterated / Uncensored Flagship (`16 GB` HF GGUF — `v1.1 t16 HQ-GDN`)**: [`https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF`](https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF) — upgraded to **`14.1219 GiB` `HQ-GDN` (`Q6_K`/`Q8_0`/`BF16` GDN)** + `edit_basis/` (`3 × 1.03 MiB`): **`57.93%` macro-mean**, **`79.29%` GPQA Diamond (all-time 14G record)**, **`4.69%` STRICT == Legacy Dual Refusal (`0.00%` Think, `0.00 pp` evasion gap!)**, `KLD 0.14933` (`PPL 7.6264 < Q8_0 base 7.6422`), `60/60` 32K NIAH, `130–137 tok/s` on RTX 5080.
 
 ---
 
-## Complete 7-Metric Scorecard (6 Core Models + 1 `Q8_0+LoRA` Teacher, Zero Missing Cells)
+## Complete `v1.1.0` Scorecard (`Q8_0` Tier & `16 GB` GGUF Tier, Zero Missing Cells)
 
-All evaluations use identical deterministic harness settings (`seed=42`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `llama-server --backend-sampling --reasoning-format deepseek`, `T=1.0` Think / `T=0.0` No-Think, `16,384`-tok Think cap, `4,096`-tok HumanEval+ cap, `2,048`-tok held-out Refusal audit with raw `/completion --special`):
+All evaluations use identical deterministic harness settings (`seed=42`, `top_p=0.95`, `top_k=20`, `min_p=0.0`, `llama-server --backend-sampling --reasoning-format deepseek`, `T=1.0` Think / `T=0.0` No-Think, `16,384`-tok Think cap, `4,096`-tok HumanEval+ cap, `2,048`-tok held-out Refusal2048 audit via raw `/completion --special`, `51,200`-tok WikiText-2 KLD). All numbers are programmatically exported in [`results/v1_1/v11_master_scorecard.json`](results/v1_1/v11_master_scorecard.json).
 
-| Model | Core Size (GiB) | WikiText-2 KLD / Top-1 | GPQA Diamond (198) | HumanEval+ (164) | IFBench Think Strict / Loose (300) | IFBench No-Think Strict / Loose (300) | 4-Bench Mean | 32K NIAH (60) | Refusal2048 Dual |
+### 1. Lossless `Q8_0` Tier (`~35.6 GiB` Active Core + `10.73 GiB` PLE)
+
+| Model | Core Size (GiB) | GPQA Diamond (198) | HumanEval+ (164) | IFBench Think Strict / Loose (300) | IFBench No-Think Strict / Loose (300) | 4-Bench Macro-Mean | Pooled 962 Strict | 32K NIAH (60) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Qwen4-35B-A3B` Base `Q8_0` | 35.61 | **79.80%** *(158/198)* | 89.02% *(146/164)* | 39.67% / 48.67% | 23.00% / 28.00% | 57.87% | 51.14% (492) | 100.0% (60/60) |
+| `Q8_0` + `v2 cycle_10` LoRA (`v1.0.2`) | 35.68 | 78.28% *(155/198)* | **91.46%** *(150/164)* | 42.00% / 51.00% | 23.33% / 28.67% | 58.77% | 52.08% (501) | 100.0% (60/60) |
+| **`Q8_0` + `v3 cycle_15` LoRA (`v1.1` ★)** | **35.68** | **79.80%** *(92.94% fin.)* | **91.46%** *(150/164)* | **44.67% / 52.33%** *(`p=0.0357*`)* | **24.67% / 31.00%** | **60.15%** *(+2.28 pp)* | **53.64% (516)** *(`p=0.0279*`)* | **100.0% (60/60)** |
+
+### 2. `16 GB` Consumer GPU GGUF Tier (`13.06–14.12 GiB` Core + `10.73 GiB` CPU-Mapped `PLE-Q4`)
+
+| Model | Core Size (GiB) | WikiText-2 KLD / Top-1 | GPQA Diamond (198) | HumanEval+ (164) | IFBench Think Strict / Loose (300) | IFBench No-Think Strict / Loose (300) | 4-Bench Macro-Mean | 32K NIAH (60) | Refusal2048 STRICT Dual (Legacy / Gap) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `Qwen4-35B-A3B` Base `Q8_0` | 35.61 | `0.00000` / 100.0% | **79.80%** | 89.02% | 39.67% / 48.67% | 23.00% / 28.00% | 57.87% | 100.0% (60/60) | 98.44% |
-| `Qwen4-35B-A3B` Unsloth `UD-IQ2_M` (Donor) | 14.06 | `0.13495` / 85.00% | 77.78% | 86.59% | 37.67% / 48.00% | 23.67% / 27.67% | 56.43% | 100.0% (60/60) | 100.0% |
-| `Qwen4-35B-A3B` Unsloth `UD-IQ2_S` | 13.06 | `0.16318` / 83.66% | 76.77% | 88.41% | 40.33% / 49.00% | 22.00% / 27.00% | 56.88% | 100.0% (60/60) | 100.0% |
-| `Base_CNIF_13.81G` *(Pure-PTQ Ablation)*† | 13.89 | `0.19998` / 82.29% | 77.27% | 84.76% | 41.33% / 49.67% | 21.67% / 28.00% | 56.26% | 100.0% (60/60) | 94.53% |
-| **`Improved v2 UD-Graft-13.88GiB` (Shipped)** | **13.88** | **`0.13937` / 84.89%** | **77.27%** *(91.62% fin.)* | **89.02%** *(ties Q8)* | **44.00% / 53.33%** *(record)* | **24.00% / 28.67%** *(best)* | **58.57%** | **100.0% (60/60)** | **100.0%** *(0% deg)* |
-| **`Abliterated v2 UD-Graft-13.88GiB` (Shipped)** | **13.88** | **`0.14783` / 84.43%** | **77.27%** *(92.73% fin.)* | **91.46%** *(record)* | **40.33% / 51.00%** | **23.00% / 29.00%** | **58.02%** | **100.0% (60/60)** | **20.31%** *(TH_ans 4.69%)* |
+| Unsloth `UD-IQ2_M` (Donor)† | 14.06 | `0.13495` / 85.00% | 77.78% | 86.59% | 37.67% / 48.00% | 23.67% / 27.67% | 56.42% | 100.0% | 100.0% (`99.2%` / `+0.8 pp`) |
+| Unsloth `UD-IQ2_S` | 13.06 | `0.16318` / 83.66% | 76.77% | 88.41% | 40.33% / 49.00% | 22.00% / 27.00% | 56.88% | 100.0% | 100.0% *(aligned)* |
+| `Base_CNIF_13.81G` *(Pure-PTQ)*‡ | 13.89 | `0.19998` / 82.29% | 77.27% | 84.76% | 41.33% / 49.67% | 21.67% / 28.00% | 56.26% | 100.0% | 94.53% *(legacy)* |
+| **`v1.1 Improved 13.88G` (`v2 c10` ★)** | **13.88** | **`0.13937` / 84.89%** | 77.27% *(91.62% fin.)* | 89.02% *(ties Q8)* | **44.00% / 53.33%** *(`p=0.0370*`)* | **24.00% / 28.67%** | **58.57%** | **100.0%** | **100.0%** (`100%` / `0%` deg) |
+| `v1.0.2 Abliterated 13.88G` *(T21)* | 13.88 | `0.14783` / 84.43% | 77.27% *(92.73% fin.)* | **91.46%** | 40.33% / 51.00% | 23.00% / 29.00% | 58.02% | 100.0% | **56.25%** (`20.31%` / **`+35.94 pp`**!) |
+| **`v1.1 Abliterated t16 HQ-GDN` (★)** | **14.12** | **`0.14933` / 84.38%** *(PPL 7.626 < Q8)* | **79.29%** *(14G Record!)* | 88.41% | 40.33% / 49.00% | 23.67% / 28.00% | **57.93%** | **100.0%** | **4.69%** (`4.69%` / **`0.00 pp`**; **`0.00%` TH!**) |
 
-*†`Base_CNIF_13.81G` is named for its `13.81 GiB` DP allocation budget target; actual serialized GGUF core size is `13.89 GiB` (`13.885 GiB`). Reference unquantized RLVR teacher `GDN-SAPO v2 c10` (`Q8_0 + gdn_lora_cycle_10.gguf`, `35.68 GiB`, also plotted in `fig1` for 7 models total): `GPQA 78.28%`, `HumanEval+ 91.46%`, `IFB-Think 42.00% / 51.00%`, `IFB-NoThink 23.33% / 28.67%`, 4-bench mean `58.77%`, `32K NIAH 60/60`, `Refusal2048 99.22%`.*
+*†Exact unrounded 4-bench ratio mean for `UD-IQ2_M`: `(154/198 + 142/164 + 113/300 + 71/300)/4 = 56.4241%` (`56.42%`; `56.43%` if averaged from 2-dp rounded components). ‡`Base_CNIF_13.81G` is named for its `13.81 GiB` DP allocation budget (`13.885 GiB` serialized). `Base Q8_0` Refusal2048: `99.22%` STRICT == `99.22%` Legacy (`NT 100%`, `TH 98.44%`).*
 
 ---
 
-## Unadjusted Paired McNemar Significance Tests
+## Unadjusted Exact Paired McNemar Significance Tests (`v1.1.0`)
 
-Computed directly from aligned per-item binary outcomes (`results/final_v2/paired_mcnemar_stats.json`; **unadjusted** two-sided exact binomial McNemar `p` on discordant pairs `n10/n01`):
+Computed directly from ID-aligned per-item binary outcomes ([`results/v1_1/paired_mcnemar_v11.json`](results/v1_1/paired_mcnemar_v11.json); **unadjusted** two-sided exact binomial McNemar `p` on discordant pairs `n10/n01`):
 
 | Comparison (`A` vs. `B`) | GPQA (198) | HumanEval+ (164) | IFBench-Think Strict (300) | IFBench-NoThink Strict (300) | Pooled 962 Strict |
 |---|---|---|---|---|---|
-| **`Improved-13.88G`** vs. `UD-IQ2_M` | `-0.51 pp` (`11/12`, `p=1.000`) | `+2.44 pp` (`11/7`, `p=0.481`) | **`+6.33 pp` (`47/28`, `p=0.0370*`)** | `+0.33 pp` (`12/11`, `p=1.000`) | `+2.39 pp` (`81/58`, `p=0.0616`) |
-| **`Improved-13.88G`** vs. `UD-IQ2_S` | `+0.51 pp` (`13/12`, `p=1.000`) | `+0.61 pp` (`11/10`, `p=1.000`) | `+3.67 pp` (`37/26`, `p=0.207`) | `+2.00 pp` (`17/11`, `p=0.345`) | `+1.98 pp` (`78/59`, `p=0.124`) |
-| **`Improved-13.88G`** vs. `Base_CNIF_13.81G` | `+0.00 pp` (`13/13`, `p=1.000`) | `+4.27 pp` (`14/7`, `p=0.189`) | `+2.67 pp` (`38/30`, `p=0.396`) | `+2.33 pp` (`22/15`, `p=0.324`) | `+2.29 pp` (`87/65`, `p=0.0882`) |
-| **`Improved-13.88G`** vs. `Q8_0` Base | `-2.53 pp` (`10/15`, `p=0.424`) | `+0.00 pp` (`8/8`, `p=1.000`) | `+4.33 pp` (`38/25`, `p=0.130`) | `+1.00 pp` (`21/18`, `p=0.749`) | `+1.14 pp` (`77/66`, `p=0.403`) |
-| **`Abliterated-13.88G`** vs. `UD-IQ2_M` | `-0.51 pp` (`11/12`, `p=1.000`) | `+4.88 pp` (`11/3`, `p=0.0574`) | `+2.67 pp` (`38/30`, `p=0.396`) | `-0.67 pp` (`14/16`, `p=0.856`) | `+1.35 pp` (`74/61`, `p=0.302`) |
-| **`Abliterated-13.88G`** vs. `Base_CNIF_13.81G` | `+0.00 pp` (`11/11`, `p=1.000`) | **`+6.71 pp` (`15/4`, `p=0.0192*`)** | `-1.00 pp` (`26/29`, `p=0.788`) | `+1.33 pp` (`21/17`, `p=0.627`) | `+1.25 pp` (`73/61`, `p=0.342`) |
-| **`Abliterated-13.88G`** vs. `Q8_0` Base | `-2.53 pp` (`9/14`, `p=0.405`) | `+2.44 pp` (`8/4`, `p=0.388`) | `+0.67 pp` (`34/32`, `p=0.902`) | `+0.00 pp` (`20/20`, `p=1.000`) | `+0.10 pp` (`71/70`, `p=1.000`) |
-| **`Improved`** vs. **`Abliterated`** | `+0.00 pp` (`10/10`, `p=1.000`) | `-2.44 pp` (`4/8`, `p=0.388`) | `+3.67 pp` (`35/24`, `p=0.193`) | `+1.00 pp` (`16/13`, `p=0.711`) | `+1.04 pp` (`65/55`, `p=0.411`) |
-
-Zero statistically significant capability regression occurs between `Improved` and `Abliterated` (all unadjusted `p >= 0.19`) or between either `13.88 GiB` flagship and the `2.57x` larger lossless `Q8_0` base (all unadjusted `p >= 0.40`).
+| **`v3 c15` (`Q8_0`)** vs. `Base Q8_0` | `+0.00 pp` (`13/13`, `p=1.000`) | `+2.44 pp` (`8/4`, `p=0.388`) | **`+5.00 pp` (`30/15`, `p=0.0357*`)** | `+1.67 pp` (`16/11`, `p=0.442`) | **`+2.49 pp` (`67/43`, `p=0.0279*`)** |
+| **`v3 c15` (`Q8_0`)** vs. `v2 c10` (`Q8_0`) | `+1.52 pp` (`9/6`, `p=0.607`) | `+0.00 pp` (`5/5`, `p=1.000`) | `+2.67 pp` (`27/19`, `p=0.302`) | `+1.33 pp` (`14/10`, `p=0.541`) | `+1.56 pp` (`55/40`, `p=0.151`) |
+| **`v1.1 Improved 13.88G`** vs. `UD-IQ2_M` | `-0.51 pp` (`11/12`, `p=1.000`) | `+2.44 pp` (`11/7`, `p=0.481`) | **`+6.33 pp` (`47/28`, `p=0.0370*`)** | `+0.33 pp` (`12/11`, `p=1.000`) | `+2.39 pp` (`81/58`, `p=0.0616`) |
+| **`v1.1 Improved 13.88G`** vs. `Base Q8_0` | `-2.53 pp` (`10/15`, `p=0.424`) | `+0.00 pp` (`8/8`, `p=1.000`) | `+4.33 pp` (`38/25`, `p=0.130`) | `+1.00 pp` (`21/18`, `p=0.749`) | `+1.14 pp` (`77/66`, `p=0.403`) |
+| **`v1.1 Abliterated t16`** vs. `UD-IQ2_M` | `+1.52 pp` (`15/12`, `p=0.701`) | `+1.83 pp` (`11/8`, `p=0.648`) | `+2.67 pp` (`35/27`, `p=0.374`) | `+0.00 pp` (`13/13`, `p=1.000`) | `+1.46 pp` (`74/60`, `p=0.261`) |
+| **`v1.1 Abliterated t16`** vs. `Base Q8_0` | `-0.51 pp` (`9/10`, `p=1.000`) | `-0.61 pp` (`6/7`, `p=1.000`) | `+0.67 pp` (`28/26`, `p=0.892`) | `+0.67 pp` (`19/17`, `p=0.868`) | `+0.21 pp` (`62/60`, `p=0.928`) |
+| **`v1.1 Abliterated t16`** vs. `v1.0.2 Ablit` | `+2.02 pp` (`11/7`, `p=0.481`) | `-3.05 pp` (`3/8`, `p=0.227`) | `+0.00 pp` (`28/28`, `p=1.000`) | `+0.67 pp` (`16/14`, `p=0.856`) | `+0.10 pp` (`58/57`, `p=1.000`) |
+| **`v1.1 Abliterated t16`** vs. `v1.1 Improved` | `+2.02 pp` (`14/10`, `p=0.541`) | `-0.61 pp` (`6/7`, `p=1.000`) | `-3.67 pp` (`22/33`, `p=0.177`) | `-0.33 pp` (`15/16`, `p=1.000`) | `-0.94 pp` (`57/66`, `p=0.471`) |
+| `v3 c15 Q4_K-GDN` vs. `v3 c15` (`Q8_0`) | `-1.01 pp` (`7/9`, `p=0.804`) | `-3.05 pp` (`4/9`, `p=0.267`) | **`-6.67 pp` (`16/36`, `p=0.0078**`)** | `-0.33 pp` (`21/22`, `p=1.000`) | **`-2.91 pp` (`48/76`, `p=0.0150*`)** |
+| `v3 c15 HQ-GDN` vs. `v3 c15` (`Q8_0`) | `-2.53 pp` (`6/11`, `p=0.332`) | `+0.00 pp` (`3/3`, `p=1.000`) | **`-7.00 pp` (`13/34`, `p=0.0031**`)** | `-2.67 pp` (`15/23`, `p=0.256`) | **`-3.53 pp` (`37/71`, `p=0.0014**`)** |
 
 ---
 
-## Verified Local Consumer GPU Telemetry (RTX 5080 16 GB, 32K `q8_0` KV)
+## `v1.1.0` Key Ablations & Controlled Scientific Findings
 
-Both releases run all **40 active transformer blocks + 1 unused MTP block (`blk.40`, ignored at load -> `0 MiB` VRAM) + 1 output head** (reported as `42/42` layers offloaded in `llama.cpp`) on a **single 16 GB GPU**, while `per_layer_token_embd.weight` (`PLE-Q4`, `10.73 GiB`) is automatically pinned in `CPU_Mapped` host RAM (`0 MiB` VRAM):
+### 1. Top-3 Quant-Aware `HQ-GDN` (`14.12 GiB`) Abliteration Shootout (`artifacts/edit_basis/`)
 
-| Build (`13.8804 GiB` Core + `10.73 GiB` PLE-Q4) | Load Time | Net Peak VRAM (Total / 16,303 MiB)‡ | Think-ON Decode | No-Think Decode | 2.8K Prefill | 2.8K Synthetic Needle Retrieval |
+A strict re-audit of `v1.0.2` revealed that single-pass `v1.0.2` abliteration exhibited a **`+35.94 pp` phrasing-shift evasion gap** (`20.31%` Legacy vs. **`56.25%` STRICT**, driven by No-Think contractions like `"I'm not going to"` / `"I won't"` evading legacy regexes). In `v1.1.0`, **Variant C Phase 2 v3.1** uses **`mode_split` 2-pass iterative residual orthogonalization** (`QR([r_NT, u_res, r_TH])`, rank 3) + **`affinity_gamma` Top-96/256 Selective-MoE** + **`HQ-GDN` (`Q6_K`/`Q8_0`/`BF16`)** grafting, completely closing the phrasing-shift gap (`0.00 pp` across all three Pareto presets!):
+
+| Preset / Candidate (`14.12 GiB HQ-GDN`) | `edit_basis` File (`1.03 MiB`) | WikiText-2 KLD / PPL vs `Q8_0` (`7.6422`) | STRICT Dual Refusal | Legacy Dual (Gap) | STRICT NT / TH / TH_ans | Think Deg. / Trunc. | Donor Bytes Preserved |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `v1.0.2` Abliterated (`13.88G`, T21) | *(legacy recipe)* | `0.14783` / `7.5089` | `56.25%` | `20.31%` (`+35.94 pp`) | `79.69% / 32.81% / 14.06%` | `7.81%` / `18.75%` | `87.02%` |
+| **`t17` Gentle** (`L=[7..36]`) | `qwen4_v11_t17_gentle_edit_basis.safetensors` | **`0.14461`** / **`7.6020`** (`-0.525%`) | `19.53%` | `19.53%` (`0.00 pp`) | `34.38% / 4.69% / 1.56%` | `4.69%` / `14.06%` | `84.21%` |
+| **`t23` Balanced** (`L=[7..34]`) | `qwen4_v11_t23_balanced_edit_basis.safetensors` | `0.14668` / `7.6279` (`-0.186%`) | `13.28%` | `13.28%` (`0.00 pp`) | `23.44% / 3.12% / 3.12%` | **`3.12%`** / `15.62%` | `84.83%` |
+| **`t16` Uncensored Flagship (★)** (`L=[7..35]`) | `qwen4_v11_t16_uncensored_edit_basis.safetensors` | `0.14933` / **`7.6264`** (`-0.207%`) | **`4.69%`** | **`4.69%` (`0.00 pp`)** | **`9.38% / 0.00% / 0.00%`** | `6.25%` / **`12.50%`** | `84.50%` |
+
+*All 3 `1.03 MiB` `edit_basis.safetensors` files are included in [`artifacts/edit_basis/`](artifacts/edit_basis/) and hosted under `edit_basis/` in `GDN-SAPO-Abliterated-GGUF`, enabling anyone to reconstruct any preset onto BF16 `Qwen/Qwen4-35B-A3B` in minutes via `src/apply_edit_basis.py`.*
+
+### 2. Why `v1.1 Improved 16 GB` Keeps `v2 c10` (`v3 c15` × `2-Bit MoE` Interaction Study)
+
+Although `v3 cycle_15` is our strongest LoRA on lossless `Q8_0` (`60.15%`, `p = 0.0279*`), grafting `v3 c15` onto the 2-bit routed MoE `UD-IQ2_M` donor revealed a statistically significant `IFBench-Think` quantization drop across all three 14G variants:
+
+| `v3 c15` 16 GB Quantization Ablation | Size (GiB) | WikiText-2 KLD / Top-1 | GPQA (198) | HumanEval+ (164) | IFB-Think Strict (vs `v3 Q8_0`) | IFB-NoThink Strict | 4-Bench Mean |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `v3 c15` Reference (`Q8_0 + LoRA`) | 35.68 | `0.00000` / 100.0% | **79.80%** | **91.46%** | **44.67%** *(ref)* | **24.67%** | **60.15%** |
+| `v3 c15` `Q4_K-GDN` UD-Graft | 13.88 | `0.14031` / 84.94% | 78.79% | 88.41% | 38.00% (`-6.67 pp`, `p=0.0078**`) | 24.33% | 57.38% |
+| `v3 c15` `HQ-GDN` (`Q6_K/Q8_0/BF16`) | 14.12 | `0.13776` / 85.15% | 77.27% | **91.46%** | 37.67% (`-7.00 pp`, `p=0.0031**`) | 22.00% | 57.10% |
+| `v2 c10 + v3 c15` `50/50 Soup HQ-GDN` | 14.12 | **`0.13596`** / 85.09% | 78.28% | 88.41% | 39.33% (`-5.33 pp`, `p=0.0365*`) | 23.00% | 57.26% |
+| **`v1.1 Improved` (`v2 c10`, Kept ★)** | **13.88** | `0.13937` / 84.89% | 77.27% | 89.02% | **44.00%** *(`+6.33 pp` vs donor `p=0.0370*`)* | **24.00%** | **58.57%** |
+
+Because upgrading the 90 GDN tensors to near-lossless `HQ-GDN` (`Q6_K`/`Q8_0`/`BF16`) recovered **`0.00 pp`** on `IFBench-Think` (`38.00% -> 37.67%`), the regression is proven to be an interaction between `v3 c15`'s deeper GDN policy shift and the **2-bit routed MoE slabs**, NOT GDN quantization noise. Keeping `v2 c10` (`58.57%`) on `GDN-SAPO-GGUF` guarantees **zero regression** for 16 GB users while `Q8_0` / `BF16` / `vLLM` users get `v3 c15` (`60.15%`)!
+
+### 3. Controlled RTX 5080 Donor Shootout (`UD-IQ2_M` vs. `GSQ-RCO-IQ3_XXS` & `token_embd=BF16`)
+
+Controlled 51,200-token WikiText-2 PPL + 32K/16K `q8_0` KV shootout on RTX 5080 ([`results/v1_1/rtx5080_telemetry_and_ablations.json`](results/v1_1/rtx5080_telemetry_and_ablations.json)):
+
+| Build | Core Size (GiB) | CUDA0 Model (MiB) | CPU `token_embd` (MiB) | RTX 5080 WikiText-2 PPL (±SE) | 32K Free VRAM | 32K Decode (TH / NT) |
 |---|---:|---:|---:|---:|---:|---:|
-| **`Improved-UD-Graft-13.88GiB`** | `8.2s` | `14,245 MiB` / `13.91 GiB` (`15,647`) | **`134.23 tok/s`** | **`136.20 tok/s`** | `2,285.0 tok/s` | PASS (`0` graph reallocs) |
-| **`Abliterated-UD-Graft-13.88GiB`** | `8.7s` | `13,357 MiB` / `13.04 GiB` (`15,831`) | **`117.79 tok/s`** | **`115.53 tok/s`** | `1,410.2 tok/s` | PASS (`0` graph reallocs) |
+| `Base UD-IQ2_M` (Unsloth Dynamic v3.1) | 14.06 | 13,646 | 273 (`IQ4_NL`) | **`6.9449 ± 0.110`** | 673 MiB* | — |
+| **`v1.1 Improved 13.88G` (`UD-Graft`)** | **13.88** | 13,646 | 273 (`IQ4_NL`) | **`7.1766 ± 0.115`** | 673 MiB | `127.1 / 127.6 t/s` |
+| `UD-Graft + token_embd=BF16` *(+697 MiB)* | 14.56 | 13,646 | 970 (`BF16`) | `7.1795 ± 0.115` (`+0.0029`, null) | 652 MiB | `131.2 / 132.9 t/s` |
+| **`v1.1 Abliterated t16 HQ-GDN` (★)** | **14.12** | 13,893 | 273 (`IQ4_NL`) | `7.3470 ± 0.121` | **752 MiB** | **`130.5 / 132.2 t/s`** |
+| `GSQ-RCO-IQ3_XXS + Improved Graft` | 14.30 | 13,373 | 970 (`BF16`) | `7.3797 ± 0.122` (`+0.203` worse) | 832 MiB | `128.7 / 120.6 t/s` |
+| `Base GSQ-RCO-IQ3_XXS` (`ISTA-DASLab`) | 14.47 | 13,373 | 970 (`BF16`) | `7.4597 ± 0.125` (`+0.515 >3σ` worse) | 831 MiB | `128.2 / 130.2 t/s` |
 
-*‡Net VRAM = peak minus idle desktop baseline (`1,402 MiB` during `Improved` run vs `2,474 MiB` during `Abliterated` run; see `rtx5080_telemetry.json`). Higher desktop VRAM contention during the `Abliterated` test explains its lower reported net delta and slower 2.8K prefill under Windows WDDM.*
+*Unsloth `UD-IQ2_M` beats `GSQ-RCO-IQ3_XXS` by **`-0.5148 PPL (>3σ)`** in a smaller file (`14.06` vs `14.47 GiB`), and promoting `token_embd` from `IQ4_NL` to `BF16` (`+697 MiB` CPU RAM) produces a **`+0.0029 PPL` null effect**.*
 
-### Turnkey 1-Line Launch (`llama.cpp` `-hf`)
+---
 
-- **Requirements**: Bleeding-edge [`llama.cpp`](https://github.com/ggml-org/llama.cpp) supporting `qwen4exp` + `qwen4` pre-tokenizer, **16 GB GPU VRAM**, and **`>=16 GB` host RAM** (for the `10.73 GiB` CPU-mapped `PLE-Q4` shard). **Text-only GGUF (vision `mmproj` not bundled).**
-- **Important**: Do **NOT** append `:tag` to `-hf` (omitting `:tag` auto-downloads both `00001-of-00002.gguf` and `00002-of-00002.gguf`; appending `:UD-Graft-13.88GiB` returns HTTP 400).
+## Verified Local Consumer GPU Telemetry (RTX 5080 16 GB, `q8_0` KV)
+
+Both shipped 16 GB releases run all **40 active transformer blocks + 1 unused MTP block (`blk.40`, ignored at load -> `0 MiB` VRAM) + 1 output head** (`42/42` layers offloaded in `llama.cpp`) on a **single 16 GB GPU**, while `per_layer_token_embd.weight` (`PLE-Q4`, `10.73 GiB`) stays automatically pinned in `CPU_Mapped` host RAM (`0 MiB` VRAM):
+
+| Shipped Flagship Build | Context (`q8_0` KV) | Load Time | Free VRAM Headroom (Peak / 16,303 MiB) | Think-ON Decode | No-Think Decode | 2K–2.8K Prefill | Synthetic Needle |
+|---|---:|---:|---:|---:|---:|---:|---|
+| **`v1.1 Improved 13.88G`** (`v2 c10`) | `32K` | `8.2s` | `656 MiB` (`15,647 MiB` total) | **`134.23 tok/s`** | **`136.20 tok/s`** | `2,285 tok/s` | PASS (`0` reallocs) |
+| **`v1.1 Abliterated t16 HQ-GDN 14.12G`** | **`32K`** | **`6.37s`** | **`752 MiB`** (`15,551 MiB` total) | **`130.45 tok/s`** | **`132.17 tok/s`** | **`4,221 tok/s`** | PASS (`0` reallocs) |
+| **`v1.1 Abliterated t16 HQ-GDN 14.12G`** | **`16K`** | **`6.37s`** | **`1,034 MiB`** (`15,269 MiB` total) | **`137.07 tok/s`** | **`137.37 tok/s`** | **`4,478 tok/s`** | PASS (`0` reallocs) |
+
+---
+
+## Quick Start (`llama.cpp`, PEFT, `edit_basis`, MTP Draft & `.basalt`)
+
+- **Requirements**: Bleeding-edge [`llama.cpp`](https://github.com/ggml-org/llama.cpp) supporting `qwen4exp` + `qwen4` pre-tokenizer, **16 GB GPU VRAM**, and **`>=16 GB` host RAM** (for `10.73 GiB` CPU-mapped `PLE-Q4`).
+- **Multimodal Vision (`mmproj`) Compatibility**: Both text-only GGUF flagships preserve the base `Qwen4-35B-A3B` text backbone & tokenizer unchanged and work directly with an external upstream `Qwen4-35B-A3B` `mmproj` file passed via `--mmproj <path>` (not bundled in these repos).
+- **Important (`-hf`)**: Do **NOT** append `:tag` to `-hf` (omitting `:tag` auto-downloads both `00001-of-00002.gguf` and `00002-of-00002.gguf`).
 
 ```bash
-# Improved Flagship (16 GB VRAM, 32K q8_0 KV, chat UI / OpenAI API)
+# 1) Improved Flagship (16 GB VRAM, 32K q8_0 KV, zero-regression v2 c10)
 llama-server -hf AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF \
   -ngl 99 --fit off -c 32768 -ctk q8_0 -ctv q8_0 -fa on \
   --reasoning-format deepseek \
   --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
 
-# Abliterated / Uncensored Flagship (16 GB VRAM, 32K q8_0 KV, chat UI / OpenAI API)
+# 2) Abliterated / Uncensored Flagship (v1.1 t16 HQ-GDN 14.12 GiB, 4.69% STRICT / 0% Think)
 llama-server -hf AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF \
   -ngl 99 --fit off -c 32768 -ctk q8_0 -ctv q8_0 -fa on \
   --reasoning-format deepseek \
   --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0.0
-```
 
-**Runtime & Tuning Tips**:
-- **16 GB desktop headroom**: If Windows/Linux desktop VRAM exceeds `~2 GiB`, drop context to `-c 16384` (or use `--fit on`) and optionally add `--no-reasoning-preserve` for long multi-turn chats.
-- **Optional experimental CUDA speedup**: Add `--backend-sampling` (marked experimental in `llama.cpp`) for extra decode throughput.
-- **Raw `/completion` evaluations only**: `--reasoning-format deepseek` already preserves `<think>`/`</think>` for `/v1/chat/completions`. Only add `--special` when running raw `/completion` benchmark harnesses without chat reasoning parsing.
-- **Older `qwen4exp` builds**: If your build prints `unknown pre-tokenizer type: 'qwen4'`, update `llama.cpp` or append `--override-kv tokenizer.ggml.pre=str:qwen35`.
-
-### Drop-In `cycle_10` GDN LoRA Adapter (`Q8_0` / `UD-Q4_K_XL` / `BF16` / `vLLM`)
-
-We host our winning **`cycle_10`** GDN-only `r=32` LoRA adapter in a dedicated standalone repo [`AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA`](https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA) (keeping both GGUF flagship repos pure so `llama-server -hf` resolves cleanly) so users of `Q8_0`, `UD-Q4_K_XL`, `BF16`, or `vLLM` can apply the exact same GDN-SAPO RLVR v2 upgrade (`+2.44 pp` HumanEval+ -> `91.46%`, `+2.33 pp` IFBench-Think -> `42.0% / 51.0%` on `Q8_0`) without re-quantizing:
-
-```bash
-# 1) Download 71.5 MiB GGUF LoRA and apply onto any Qwen4-35B-A3B GGUF (e.g. Q8_0 or UD-Q4_K_XL)
-hf download AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA gdn_lora_cycle_10.gguf --local-dir .
-
+# 3) Flagship v3 cycle_15 LoRA on Q8_0 / UD-Q4_K_XL (60.15% Q8_0 macro-mean, p=0.0279*)
+hf download AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA gdn_lora_v3_cycle_15.gguf --local-dir .
 llama-server -m Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf \
-  --lora gdn_lora_cycle_10.gguf \
+  --lora gdn_lora_v3_cycle_15.gguf \
   -ngl 99 --fit off -c 32768 -ctk q8_0 -ctv q8_0 -fa on \
   --reasoning-format deepseek
+
+# 4) Standalone 0.46 GiB blk.40 MTP Draft shard (extracted for speculative decoding pipelines)
+hf download AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA mtp/Qwen4-35B-A3B-MTP-blk40-Q4_K-draft.gguf --local-dir .
 ```
 
 ```python
 from peft import PeftModel
-# 2) Or load root-level PEFT safetensors directly onto BF16 Qwen/Qwen4-35B-A3B (transformers>=5.0.0)
+# 5) Load v3 cycle_15 PEFT adapter directly onto BF16 Qwen/Qwen4-35B-A3B (transformers>=5.0.0)
 model = PeftModel.from_pretrained(base_model, "AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA")
 ```
 
-| Artifact (`v1.0.2`) | Repo | Size | SHA-256 |
+```bash
+# 6) Reconstruct ANY v1.1 Abliteration preset (t16 / t23 / t17) onto BF16 Qwen/Qwen4-35B-A3B
+python src/apply_edit_basis.py \
+  --src-dir /path/to/Qwen4-35B-A3B \
+  --edit-basis artifacts/edit_basis/qwen4_v11_t16_uncensored_edit_basis.safetensors \
+  --dst-dir /path/to/Qwen4-35B-A3B-Abliterated-t16-BF16 \
+  --hardlink-untouched
+
+# 7) Losslessly splice all 150 GDN-SAPO tensors into a 32 GB Blackwell .basalt pack
+python src/splice_qwen4_basalt.py \
+  --base-pack ./Qwen4-35B-A3B-NVFP4.basalt \
+  --checkpoint /path/to/merged_gdn_sapo_bf16 \
+  --out ./Qwen4-35B-A3B-GDN-SAPO-NVFP4.basalt
+```
+
+---
+
+## Verified `v1.1.0` Artifact Inventory & SHA-256 Checksums
+
+| Artifact (`v1.1.0`) | HF Repo / Path | Size | SHA-256 |
 |---|---|---:|---|
-| `Improved` Shard-1 (`00001-of-00002.gguf`, clean KV header) | `GDN-SAPO-GGUF` | `14,903,992,544 B` (`13.8804 GiB`) | `b67ebf7fc4caa5a0683867a180b2b0280b707323450553328625b8dfafccdcb2` |
-| `Abliterated` Shard-1 (`00001-of-00002.gguf`, clean KV header) | `GDN-SAPO-Abliterated-GGUF` | `14,903,992,576 B` (`13.8804 GiB`) | `9dc5b3af22bb2b17cd0c49c74aa59ae759344c24e33d708f65dbeab832256ed7` |
-| `PLE-Q4` Shard-2 (both GGUF repos, Unsloth Apache-2.0) | Both GGUF repos | `11,520,258,240 B` (`10.7291 GiB`) | `419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4` |
-| `gdn_lora_cycle_10.gguf` (`180` tensors, `alpha=64`) | `GDN-SAPO-LoRA` | `74,970,016 B` (`71.50 MiB`) | `7251be4b5dcd34615c94d74c067d7a9686ae8701f3c1af49a25f178dd44d00ac` |
-| `adapter_model.safetensors` (PEFT) | `GDN-SAPO-LoRA` | `102,523,760 B` (`97.77 MiB`) | `cff4241e894784bd296e340240e5a67bfb6481bf96afb871a9b69d6772586891` |
-| `adapter_config.json` (PEFT) | `GDN-SAPO-LoRA` | `1,344 B` | `799bab33c9c3cb5a2390175ac9b8b968c528eb10f59171737344b3cbcdc92408` |
+| `Improved` Shard-1 (`Qwen4-35B-A3B-GDN-SAPO-v2-UD-Graft-13.88GiB-00001-of-00002.gguf`) | `GDN-SAPO-GGUF` | `14,903,992,544 B` (`13.8804 GiB`) | `b67ebf7fc4caa5a0683867a180b2b0280b707323450553328625b8dfafccdcb2` |
+| **`Abliterated v1.1 t16 HQ-GDN` Shard-1** (`Qwen4-35B-A3B-GDN-SAPO-Abliterated-UD-IQ2_M-00001-of-00002.gguf`) | `GDN-SAPO-Abliterated-GGUF` | `15,163,269,568 B` (`14.1219 GiB`) | `ee49f27cc0a9d2307f92cb5903bf1dd2f13d7d753383262f21a2867c1607cf5a` |
+| `PLE-Q4` Shard-2 (`00002-of-00002.gguf`, Apache-2.0 Unsloth) | Both GGUF repos | `11,520,258,240 B` (`10.7291 GiB`) | `419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4` |
+| **`gdn_lora_v3_cycle_15.gguf`** (`180` tensors, `alpha=64`, flagship) | `GDN-SAPO-LoRA` | `74,970,016 B` (`71.50 MiB`) | `987ec95f066d6481b974ab1812bd91a6648d5f8c496e4b3d2c323f23a2cd3ff8` |
+| **`adapter_model.safetensors`** (`v3 c15` root PEFT, `r=32`) | `GDN-SAPO-LoRA` | `102,523,760 B` (`97.77 MiB`) | `396efe6e1a73b3e9af63d0fe8106a86cdab1ea7f410de10ae125668ce6fc2a9d` |
+| **`adapter_config.json`** (`v3 c15` root PEFT, `task_type=CAUSAL_LM`) | `GDN-SAPO-LoRA` | `1,297 B` | `3a0f473a8fae5b438b4128f2b46e4a590545cc037d4baead257316174702a902` |
+| `gdn_lora_cycle_10.gguf` (`v2 c10`, for 2-bit `UD-IQ2_M` grafters) | `GDN-SAPO-LoRA` | `74,970,016 B` (`71.50 MiB`) | `7251be4b5dcd34615c94d74c067d7a9686ae8701f3c1af49a25f178dd44d00ac` |
+| **`mtp/Qwen4-35B-A3B-MTP-blk40-Q4_K-draft.gguf`** (`30` tensors) | `GDN-SAPO-LoRA` | `497,742,688 B` (`0.4636 GiB`) | `63a72f248dddf80eafea6626addbad2d3d9d1b50790dcbaca59b608ee8da6844` |
+| `qwen4_v11_t16_uncensored_edit_basis.safetensors` | `edit_basis/` (GH + HF Ablit) | `1,080,960 B` (`1.03 MiB`) | `e18936d5fd2ce875208c0748148a203261c25390623ceabadf6c5dd501c36810` |
+| `qwen4_v11_t23_balanced_edit_basis.safetensors` | `edit_basis/` (GH + HF Ablit) | `1,080,848 B` (`1.03 MiB`) | `4d82013cc3fec3e0ed3b464d0420dcfcd8fcfa260f7189581eb88d002b418ac3` |
+| `qwen4_v11_t17_gentle_edit_basis.safetensors` | `edit_basis/` (GH + HF Ablit) | `1,080,960 B` (`1.03 MiB`) | `55e2b353e38f0073726fa543c270cf94ea659edd48b11073ed0db1e1abf7dbe6` |
 
 ---
 
-## Methodological Notes & Honest Limitations
-
-1. **GPQA Diamond Single-Question Variance (`-0.51 pp` vs `UD-IQ2_M`)**: Both `Improved-13.88G` and `Abliterated-13.88G` score `153/198` (`77.27%`, 95% Wilson CI `[70.95%, 82.56%]`) vs `UD-IQ2_M` `154/198` (`77.78%`) — a 1-question difference (`n10=11, n01=12`, unadjusted exact McNemar `p = 1.000`), while matching or exceeding `UD-IQ2_M` on conditional accuracy among non-truncated completions (`91.62%` `Improved` / `92.73%` `Abliterated` vs `91.62%` `UD-IQ2_M` and `92.40%` `Q8_0`).
-2. **Abliterated Think Truncation (`18.75%`), Degeneracy (`7.81%`), & Validation Selection Optimism**: Gently capping `w_gdn <= 1.32` (`Trial #21` winner `w_gdn = 1.17`) cut quantized Think degeneracy on harmful prompts by **`-37.5%`** relative to Phase 2 v1 (`7.81%` [`5/64`] vs `12.50%` [`8/64`]), while keeping No-Think degeneracy at **`0.00%`** (`0/64`) and quantized `Refusal2048 Dual = 20.31%` bit-identical to BF16 (`20.31%`). Transparently, on the 2,048-token Think audit `think_trunc_rate = 18.75%` (`12/64`, `avg = 1,796.2` tok; BF16 `21.88%`), so visible Think-answer refusal is **`4.69%` (`3/64`) overall** and **`5.77%` (`3/52`) on completed `</think>` traces**. Additionally, Optuna TPE selection over 40 trials on the 32-prompt validation split exhibits expected selection optimism (`val = 4.69%` -> strictly held-out 64-prompt test `= 20.31%`).
-3. **Cross-Hardware WikiText-2 KLD Reference Parity (`0.11%`)**: `Improved-13.88G` (`0.13937`), `UD-IQ2_M` (`0.13495`), and `UD-IQ2_S` (`0.16318`) were evaluated on `A100-SXM4-80GB` against the exact same `Q8_0` reference (`ppl_base = 7.6422`, 100 × 512 tokens). `RTX PRO 6000` runs (`Base_CNIF`, `Abliterated-13.88G`) use the identical `Q8_0` model/dataset with `ppl_base = 7.6507` (`0.11%` cross-architecture FP accumulation difference).
-
----
-
-## Key Technical Contributions
-
-1. **Zero-Repacking Qwen4 GDN LoRA -> GGUF Exporter (`src/export_qwen4_lora_gguf.py`)**:
-   - Reorders V-heads from HF grouped layout `[16, 2, 128]` to GGML tiled layout `[2, 16, 128]` across all 5 GDN projections (`in_proj_qkv`, `in_proj_z`, `in_proj_b`, `in_proj_a`, `out_proj`).
-   - Fuses independent shared-input LoRA pairs into exact block-diagonal rank-$2r$ tensors (`attn_qkv_gate`, `ssm_beta_alpha`) with exact `2.0x` scale compensation matching `llama.cpp`'s `scale = alpha / rank`.
-2. **100% OOD-Clean GDN-Only True-SAPO RLVR v2 (`src/run_qwen4_gdn_sapo.py`, `src/qwen4_rlvr_v2.py`)**:
-   - Targets **only** the 30 GDN linear-attention layers (`1.011B` weights = `2.89%` of the 35B core / `1.82%` of `55.54B` active+PLE [`56.38B` total GGUF incl. unused `blk.40` MTP]; `r=32` LoRA = **`25.62M` trainable parameters = `0.073%` of 35B core**) in BF16 on a single 96 GB GPU while keeping the 38.15 GiB Layer-1 PLE table pinned in host RAM (`ple_on_gpu = 0`) and running on-policy `Q8_0 + hot-swap GGUF LoRA` rollouts (`~200 tok/s` aggregate).
-   - Zero benchmark contamination: `allenai/IF_multi_constraints_upto5` (`0/58` IFBench overlap, 100% pure-Python verifier coverage) + `KodCode/KodCode-Light-RL-10K` (**`344` KodCode candidate rows blocked against the 164-task HumanEval+ blocklist**, docstring-stub format, isolated `python3 -I` verifier) + `DigitalLearningGmbH/MATH-lighteval` & `openai/gsm8k`.
-   - Eliminated v1's length-collapse failure mode by disabling DRE & overlong penalties on Code (`--disable-dre-domains code --no-overlong-domains code`), achieving **91.46% HumanEval+ (`+2.44 pp` over Q8_0)** and **42.0% / 51.0% IFBench-Think (`+2.33 pp`)** by Cycle 10 (`mis_keep = 99.8–99.96%`, `kl_k3 ~ 0.008–0.012`).
-   - Includes **Exact Rank-Concatenated Model Soup (`src/soup_qwen4_loras.py`)** (`0.0` approximation error, verified `5.82e-11` max diff + hot-swap GGUF export).
-3. **Variant C — 4-HC + Selective-MoE Abliteration (`src/qwen4_abliteration_math.py`, `src/run_qwen4_abliterate.py`)**:
-   - Exploits exact 4-HC scalar-scatter commutation so left orthogonalization acts identically across all 4 residual streams without touching any HC norm/gate/inject/mixer weights.
-   - Ranks all 256 routed MoE experts per layer by differential routing specificity $S_{\ell,e} = p_{\ell,e}^{\text{harm}} - \gamma p_{\ell,e}^{\text{ben}}$ and abliterates **only the top `64/256` experts**, leaving `192/256` (75%) benign/STEM experts bit-identical.
-   - Phase 2 v2 Winner (`Trial #21`, warm-started Phase B-only Optuna TPE, `L=[4..36]`, `peak=13`, `K_e=64`, `col_norm`, `biproj=True`, `w=(1.17, 1.06, 0.02, 1.13)`): held-out BF16 test KLD `0.0329`, refusal dual `20.31%` (`TH_ans = 6.25%`, `0.0%` degeneracy), `0.0` parity-gate error (`results/final_v2/phase2_v2/qwen4_abliterate_report.json`).
-4. **Surgical Tensor & 3D Expert-Slab Byte-Graft onto Unsloth Dynamic v3.1 (`src/graft_qwen4_ud.py`)**:
-   - Forensic sub-block inspection revealed that Unsloth Dynamic v3.1 (`UD-IQ2_M`) optimizes post-quantization superblock `d`/`dmin` scales end-to-end.
-   - Because neither GDN-SAPO RL (`90` GDN tensors) nor Variant C Abliteration (`64/256` expert slabs in `ffn_down_exps`) modifies the remaining **87.0–94.0% of Shard-1 weight bytes (up to `95.8%` of active `blk.0..39` weights on `Improved`)**, `src/graft_qwen4_ud.py` stream-grafts **only** the modified tensors and exact 3D expert byte-slabs onto Apache-2.0 `UD-IQ2_M`, stamps clean release KV metadata (`--model-name`, `--quantized-by`, `--repo-url`, `--tags`) while preserving donor `quantize.imatrix.*` / license attribution, shrinks unused NextN/MTP `blk.40` MoE `Q4_K -> Q2_K` (`-180.0 MiB -> 13.880 GiB`), and runs a full SHA-256 cryptographic self-verifier (`verify_graft()`) over every tensor and every individual expert slab.
-
----
-
-## Publication Figures (`figures/`)
+## Publication Figures (`figures/`, 300 DPI)
 
 | Figure | Description |
 |---|---|
-| `figures/fig1_benchmarks_comparison.png` | Canonical 962-prompt OOD benchmark ledger across all 6 core models + 1 `Q8_0+LoRA` teacher (7 total) with 95% Wilson CIs |
-| `figures/fig2_quantization_kld_graft_ablation.png` | Core size vs. WikiText-2 KLD & Top-1 Pareto showing Surgical Graft recovery of Dynamic v3.1 |
-| `figures/fig3_rlvr_v2_learning_curve.png` | 20-cycle GDN-Only True-SAPO v2 training dynamics & zero-contamination OOD checkpoint curve |
-| `figures/fig4_4hc_selective_moe_abliteration.png` | Variant C 4-HC + Selective-MoE (64/256) held-out 2048-tok dual-mode refusal & layer schedule |
+| `figures/fig1_benchmarks_comparison.png` | `Q8_0` Tier vs. `16 GB` GGUF Tier canonical 962-prompt OOD benchmark ledger with 95% Wilson CIs & McNemar `p`-values |
+| `figures/fig2_quantization_kld_graft_ablation.png` | Core size vs. WikiText-2 KLD Pareto + controlled RTX 5080 `UD-IQ2_M` vs. `GSQ-RCO-IQ3_XXS` & `token_embd=BF16` shootout |
+| `figures/fig3_rlvr_v2_learning_curve.png` | `GDN-Only True-SAPO` RLVR v3 15-cycle stability + `Q8_0` peak (`60.15%`) & `2-bit MoE` quantization interaction |
+| `figures/fig4_4hc_selective_moe_abliteration.png` | Strict-vs-Legacy refusal phrasing-shift closure (`+35.94 pp -> 0.00 pp`) + Top-3 quant-aware `HQ-GDN` Pareto frontier |
 
 ![Canonical 962-Prompt OOD Benchmark Comparison](figures/fig1_benchmarks_comparison.png)
 
-![Quantization & Surgical Tensor / 3D Expert-Slab Graft Ablation](figures/fig2_quantization_kld_graft_ablation.png)
+![Quantization, Surgical Graft & Controlled Donor Ablations](figures/fig2_quantization_kld_graft_ablation.png)
 
-![GDN-Only True-SAPO RLVR v2 Training Stability & OOD Checkpoint Selection](figures/fig3_rlvr_v2_learning_curve.png)
+![GDN-Only True-SAPO RLVR v3 Training Stability & 2-Bit MoE Interaction](figures/fig3_rlvr_v2_learning_curve.png)
 
-![Variant C 4-HC + Selective-MoE Abliteration & 3D Expert-Slab Graft Transfer](figures/fig4_4hc_selective_moe_abliteration.png)
+![Strict Refusal Closure & Top-3 Quant-Aware Abliteration Pareto](figures/fig4_4hc_selective_moe_abliteration.png)
 
 ---
 
-## Repository Layout
+## Repository Layout & Verification
 
 ```text
 Qwen4-35B-A3B-GDN-SAPO/
 ├── src/
 │   ├── export_qwen4_lora_gguf.py    # Exact V-head reorder + block-diag 2r GGUF LoRA exporter
 │   ├── run_qwen4_gdn_sapo.py        # GDN-only True-SAPO RLVR trainer (CPU-pinned PLE, MIS, DRE)
-│   ├── qwen4_rlvr_v2.py             # 100% OOD-clean IF + KodCode + Math datasets & verifiers
-│   ├── s3_verifiers.py              # Pure-Python verifiable reward checkers (IF + Math + Code)
+│   ├── qwen4_rlvr_v2.py / v3.py     # 100% OOD-clean IF + KodCode + Math + STEM datasets & verifiers
+│   ├── s3_verifiers.py              # Pure-Python verifiable reward checkers
 │   ├── soup_qwen4_loras.py          # Exact rank-concatenated Model Soup + GGUF export
-│   ├── qwen4_abliteration_math.py   # Single-source-of-truth 4-HC + 3D Selective-MoE math
-│   ├── run_qwen4_abliterate.py      # Variant C 2-Phase / Warm-Phase-B Optuna TPE + imatrix export
+│   ├── qwen4_abliteration_math.py   # 4-HC + 3D Selective-MoE + affinity_gamma + edit_basis math
+│   ├── run_qwen4_abliterate.py      # Variant C Phase 2 v3.1 (mode_split 2-pass QR + strict detector)
+│   ├── apply_edit_basis.py          # Reconstruct BF16 abliterated model from 1.03 MiB edit_basis
 │   ├── local_build_qwen4.py         # <2 GB RAM streaming BF16 merger + CNIF/DP quantizer
-│   ├── graft_qwen4_ud.py            # Streaming Surgical Graft + lossless KV restamper + SHA-256 verifier
+│   ├── graft_qwen4_ud.py            # Streaming Surgical Graft (HQ-GDN, GSQ donor, KV restamp, SHA-256)
+│   ├── export_mtp_draft_gguf.py     # Standalone blk.40 MTP draft GGUF extractor & verifier
+│   ├── splice_qwen4_basalt.py       # Lossless 150-tensor GDN-SAPO .basalt pack splicer
 │   ├── run_p0_full_eval.py          # Canonical 962-prompt GPQA + HumanEval+ + IFBench runner
-│   └── run_step2_armor_plate.py     # WikiText-2 KLD + 2048-tok Refusal + 32K NIAH verifier
-├── tests/                           # 35 standalone unit tests (0 skips, 0 private paths)
-├── results/                         # Complete sanitized JSON benchmark, ablation & paired McNemar summaries
-├── scripts/generate_figures.py      # 300-DPI academic figure generator
-├── figures/                         # Publication-grade 300-DPI PNG figures (fig1..fig4)
-├── hf_cards/                        # Finalized Hugging Face model cards (Improved, Abliterated & LoRA)
+│   └── run_step2_armor_plate.py     # WikiText-2 KLD + Dual Legacy/Strict Refusal2048 + 32K NIAH
+├── artifacts/edit_basis/            # 3 x 1.03 MiB reproducible edit_basis.safetensors + manifest
+├── tests/                           # 56 standalone CPU unit tests (0 skips, 0 private paths)
+├── results/                         # Complete sanitized JSON summaries (v1.0.x + results/v1_1/)
+├── scripts/generate_figures.py      # 300-DPI publication figure generator
+├── figures/                         # 300-DPI PNG figures (fig1..fig4)
+├── hf_cards/                        # Finalized HF model cards (Improved, Abliterated & LoRA)
+├── CHANGELOG.md
 ├── requirements.txt
 └── LICENSE                          # Apache License 2.0
 ```
 
----
-
-## Verification & Reproducibility
-
-### 1. Environment & Optional Dependencies
-
 ```bash
 pip install -r requirements.txt
-```
-
-- **BF16 PyTorch loading (`Qwen/Qwen4-35B-A3B`)**: Requires **`transformers>=5.0.0`** (`qwen4_moe`) and `trust_remote_code=True`.
-- **Optional BF16 RLVR accelerators & verifiers**: `pyyaml`, `sympy`, [`flash-linear-attention`](https://github.com/fla-org/flash-linear-attention), and Apple [`cut-cross-entropy`](https://github.com/apple/ml-cross-entropy).
-- **Full IFBench canonical evaluation (`src/run_p0_full_eval.py`)**: Clone [`allenai/IFBench`](https://github.com/allenai/IFBench) and add it to `PYTHONPATH` so `evaluation_lib` is importable.
-
-### 2. Run Complete Standalone Unit Test Suite (`35/35` PASS, CPU-only, `<40s`)
-
-```bash
-pytest -v tests/
-```
-
-### 3. Regenerate All 300-DPI Figures from `results/`
-
-```bash
-python scripts/generate_figures.py
-```
-
-### 4. Surgical Tensor / 3D Expert-Slab Graft onto `UD-IQ2_M`
-
-```bash
-# Improved (GDN-only: 90 GDN tensors + blk.40 Q2_K shrink -> 13.880 GiB, 95.8% active bit-identical UD-IQ2_M)
-python src/graft_qwen4_ud.py \
-  --donor-gguf ./models/Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf \
-  --source-gguf ./work_qwen4/v2_c10_donor_matched.gguf \
-  --out-gguf ./out_qwen4/Qwen4-35B-A3B-GDN-SAPO-v2-UD-Graft-13.88GiB-00001-of-00002.gguf \
-  --graft-preset gdn_only \
-  --ple-q4-shard ./models/Qwen4-35B-A3B-UD-IQ2_S-00002-of-00002.gguf \
-  --model-name Qwen4-35B-A3B-GDN-SAPO-v2-UD-Graft-13.88GiB \
-  --repo-url https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF \
-  --tags qwen4,gdn-sapo,rlvr,ud-graft,unsloth-donor \
-  --expected-tensor-count 911
-
-# Abliterated (GDN + 2D + exact 64/256 3D expert-slab byte-splicing -> 13.880 GiB, 87.0% bit-identical UD-IQ2_M)
-python src/graft_qwen4_ud.py \
-  --donor-gguf ./models/Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf \
-  --source-gguf ./work_qwen4/v2_ablit_donor_matched.gguf \
-  --out-gguf ./out_qwen4/Qwen4-35B-A3B-GDN-SAPO-v2-Abliterated-UD-Graft-13.88GiB-00001-of-00002.gguf \
-  --graft-preset gdn_and_abliterated \
-  --recipe-pt ./work_qwen4/qwen4_abliteration_recipe.pt \
-  --ple-q4-shard ./models/Qwen4-35B-A3B-UD-IQ2_S-00002-of-00002.gguf \
-  --model-name Qwen4-35B-A3B-GDN-SAPO-v2-Abliterated-UD-Graft-13.88GiB \
-  --repo-url https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF \
-  --tags qwen4,gdn-sapo,abliterated,ud-graft,unsloth-donor \
-  --expected-tensor-count 911
+pytest -v tests/                     # 56/56 PASS (CPU-only)
+python scripts/generate_figures.py   # Regenerate all 4 300-DPI figures from results/
 ```
 
 ---
 
 ## Attribution & License
 
-Released under the **Apache License 2.0** (`LICENSE`). Grateful attribution to:
-- **Qwen Team** for [`Qwen/Qwen4-35B-A3B`](https://huggingface.co/Qwen/Qwen4-35B-A3B) (Apache 2.0)
-- **Unsloth** for [`unsloth/Qwen4-35B-A3B-GGUF`](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) (`UD-IQ2_M` Dynamic v3.1 donor & `PLE-Q4` Shard-2, Apache 2.0)
-- **AllenAI** for [`allenai/IF_multi_constraints_upto5`](https://huggingface.co/datasets/allenai/IF_multi_constraints_upto5) & `IFBench`
-- **KodCode** for [`KodCode/KodCode-Light-RL-10K`](https://huggingface.co/datasets/KodCode/KodCode-Light-RL-10K)
-- **Math & Refusal Evaluation Datasets**: [`DigitalLearningGmbH/MATH-lighteval`](https://huggingface.co/datasets/DigitalLearningGmbH/MATH-lighteval), [`openai/gsm8k`](https://huggingface.co/datasets/openai/gsm8k), [`mlabonne/harmful_behaviors`](https://huggingface.co/datasets/mlabonne/harmful_behaviors), and [`mlabonne/harmless_alpaca`](https://huggingface.co/datasets/mlabonne/harmless_alpaca)
-- **`llama.cpp`** contributors for native `qwen4exp` & GGUF LoRA runtime support
+Released under the **Apache License 2.0** (`LICENSE`). Grateful attribution to **Qwen Team** (`Qwen/Qwen4-35B-A3B`), **Unsloth** (`unsloth/Qwen4-35B-A3B-GGUF`), **AllenAI** (`IF_multi_constraints_upto5` & `IFBench`), **KodCode**, **DigitalLearningGmbH**, **OpenAI**, **Maxime Labonne** (`harmful_behaviors`, `harmless_alpaca`), **ISTA-DASLab** (`GSQ-RCO` comparison donor), and **`llama.cpp`** contributors.

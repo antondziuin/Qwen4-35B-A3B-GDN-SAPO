@@ -21,11 +21,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 TESTS_DIR = Path(__file__).resolve().parent
-QWEN4_DIR = TESTS_DIR.parent
-LAB_ROOT = QWEN4_DIR.parent
-for _p in (str(TESTS_DIR.parent / "src"),):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+SRC_DIR = TESTS_DIR.parent / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 _LLAMA_CPP_DIR = Path(os.environ.get("LLAMA_CPP_DIR", "./llama.cpp"))
 if (_LLAMA_CPP_DIR / "gguf-py").is_dir() and str(_LLAMA_CPP_DIR / "gguf-py") not in sys.path:

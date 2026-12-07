@@ -55,6 +55,7 @@ from qwen4_abliteration_math import (  # noqa: E402
     apply_abliteration_moe_3d,
     apply_abliteration_weight,
     classify_qwen4_target_tensor,
+    get_qwen4_tensor_abliteration_expert_scales,
     get_qwen4_tensor_abliteration_spec,
     load_qwen4_abliteration_recipe,
     reorder_v_heads_qwen4,
@@ -71,7 +72,7 @@ def _layer_alt_regex(layers: Sequence[int]) -> str:
 def build_cnif_profile_flags(profile: str) -> Tuple[List[str], str, str]:
     """Return `(tensor_type_flags, output_type, embd_type)` for CNIF-optimal Qwen4-35B-A3B profiles.
 
-    Implements `#1007` findings directly with full `imatrix_unsloth.gguf`:
+    Implements CNIF-optimal allocation directly with full `imatrix_unsloth.gguf`:
       - ZERO `IQ2_XS` / `IQ2_XXS` / `IQ1_*` anywhere!
       - Unused `blk.40` (NextN/MTP) pinned to `Q2_K` MoE + `Q4_K` non-exps (`+180 MiB` free vs Unsloth!).
       - Active `blk.0..39` lean Unsloth-grade backbone (`hc_*_down_inject=Q8_0`, `hc_*_up=Q6_K`,
@@ -374,7 +375,10 @@ def merge_qwen4_bf16_shards(
                     n_ablit_2d += 1
                 elif w_f32.ndim == 3:
                     assert expert_ids is not None
-                    apply_abliteration_moe_3d(w_f32, u_l, lam, expert_ids=expert_ids, norm_mode=norm_mode, inplace=True)
+                    exp_scales = get_qwen4_tensor_abliteration_expert_scales(name, ablit_recipe, expert_ids)
+                    apply_abliteration_moe_3d(
+                        w_f32, u_l, lam, expert_ids=expert_ids, norm_mode=norm_mode, inplace=True, expert_scales=exp_scales,
+                    )
                     n_ablit_3d_tensors += 1
                     n_ablit_3d_slices += len(expert_ids)
                 else:
@@ -444,7 +448,7 @@ def build_quantize_qwen4_cmd(
 ) -> List[str]:
     """Construct exact `llama-quantize` CLI (`dp`, `dp_template_gguf`, `cnif-13g`, or `cnif-13.8g`).
 
-    When `profile in ("cnif-13g", "cnif-13.8g")`, applies `#1007`'s CNIF-optimal Unsloth-grade backbone
+    When `profile in ("cnif-13g", "cnif-13.8g")`, applies the CNIF-optimal Unsloth-grade backbone
     + active-MoE allocation directly with full `imatrix_unsloth.gguf` (`~3-5 min` on CPU, `0 IQ2_XS`,
     unused `blk.40` MTP at `Q2_K`/`Q4_K` freeing `+180 MiB` for active `blk.0..39` MoE!).
     """
