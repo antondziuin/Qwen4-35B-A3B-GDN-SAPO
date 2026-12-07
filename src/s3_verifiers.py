@@ -50,7 +50,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 try:
     import yaml as _yaml  # type: ignore
-except Exception:
+except ImportError:
     _yaml = None
 
 try:
@@ -61,12 +61,12 @@ try:
         parse_expr,
         standard_transformations,
     )
-except Exception:
+except ImportError:
     _sympy = None
 
 try:
     import langdetect as _langdetect  # type: ignore
-except Exception:
+except ImportError:
     _langdetect = None
 
 
@@ -243,7 +243,7 @@ def _extract_dre_anchors(after_think: str, domain: str) -> List[str]:
             if isinstance(obj, dict):
                 for k in list(obj.keys())[:3]:
                     anchors.append(f'"{k}"')
-        except Exception:
+        except (json.JSONDecodeError, TypeError, ValueError):
             pass
 
     # Filter out overly short single-char anchors unless math numeric answer
@@ -421,7 +421,8 @@ def load_ifbench_test_blocklist(
                             prompts.append(str(row["prompt"]))
                 if prompts:
                     break
-            except Exception:
+            except (OSError, json.JSONDecodeError) as exc:
+                warnings.warn(f"Failed to read local IFBench blocklist {p} ({exc}).", RuntimeWarning, stacklevel=2)
                 prompts = []
 
     if not prompts and allow_hf:
@@ -430,7 +431,8 @@ def load_ifbench_test_blocklist(
 
             ds = load_dataset("allenai/IFBench_test", split="train", token=os.environ.get("HF_TOKEN"))
             prompts = [str(r["prompt"]) for r in ds if r.get("prompt")]
-        except Exception:
+        except Exception as exc:
+            warnings.warn(f"Failed to load allenai/IFBench_test prompts ({type(exc).__name__}: {exc}).", RuntimeWarning, stacklevel=2)
             prompts = []
 
     exact_set: Set[str] = set()
@@ -596,7 +598,7 @@ def _check_single_if_constraint(text: str, constraint: Dict[str, Any]) -> Tuple[
         candidate = s if strict_no_fence else _strip_code_fences(s)
         try:
             obj = json.loads(candidate)
-        except Exception:
+        except (json.JSONDecodeError, TypeError, ValueError):
             return False, f"{cid}:invalid_json"
         if not isinstance(obj, dict):
             return False, f"{cid}:not_object"
@@ -806,7 +808,7 @@ def _check_single_if_constraint(text: str, constraint: Dict[str, Any]) -> Tuple[
         try:
             json.loads(_strip_code_fences(s))
             return True, cid
-        except Exception:
+        except (json.JSONDecodeError, TypeError, ValueError):
             return False, cid
 
     if cid == "detectable_format:constrained_response":
@@ -902,8 +904,8 @@ def check_if_constraints(
                 cid for cid, ok in zip(meta["instruction_id_list"], results) if not ok
             ]
             return all(results) and len(results) > 0, frac, failed
-        except Exception:
-            pass
+        except Exception as exc:
+            warnings.warn(f"IFBench evaluation_lib fallback triggered ({type(exc).__name__}: {exc}).", RuntimeWarning, stacklevel=2)
 
     if not constraints:
         return bool(text.strip()), (1.0 if text.strip() else 0.0), ([] if text.strip() else ["empty"])
@@ -1852,7 +1854,7 @@ def verify_code_solution(
             proc.kill()
             try:
                 proc.communicate(timeout=2.0)
-            except Exception:
+            except (OSError, subprocess.SubprocessError):
                 pass
             return False, "timeout"
 
@@ -2263,8 +2265,8 @@ def score_group_parallel(
         try:
             with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as ex:
                 return list(ex.map(_score_worker_tuple, payloads))
-        except Exception:
-            pass
+        except Exception as exc:
+            warnings.warn(f"ProcessPoolExecutor unavailable ({type(exc).__name__}: {exc}); falling back to ThreadPoolExecutor.", RuntimeWarning, stacklevel=2)
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
         return list(ex.map(_score_worker_tuple, payloads))

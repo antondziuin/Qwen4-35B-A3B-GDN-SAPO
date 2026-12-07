@@ -368,12 +368,12 @@ def verify_qwen4_lora_gguf(
     if hasattr(lrd, "data") and getattr(lrd.data, "_mmap", None) is not None:
         try:
             lrd.data._mmap.close()
-        except Exception:
+        except (OSError, BufferError):
             pass
     if base_gguf is not None and "brd" in locals() and hasattr(brd, "data") and getattr(brd.data, "_mmap", None) is not None:
         try:
             brd.data._mmap.close()
-        except Exception:
+        except (OSError, BufferError):
             pass
     return res
 

@@ -2,32 +2,38 @@
 
 All notable changes to **`Qwen4-35B-A3B-GDN-SAPO`** are documented in this file.
 
+## [v1.1.1] - 2026-12-07
+
+### Reproducibility, Statistical Rigor, Dual Provenance & Qualitative Audit
+- **Per-Item Binary Outcomes & Pure-Stdlib Recomputability**:
+  - Published clean text-free per-item binary outcomes for all `14` evaluated models × `962` items (`13,468` outcomes) under `results/v1_1/per_item/*.jsonl`.
+  - Added standalone zero-dependency `scripts/recompute_stats.py` (`--verify` & `--write`) computing exact Wilson CIs, `fin-cond`, truncation rates, exact two-sided McNemar `p` (`math.comb`), step-down **Holm-Bonferroni (`p_holm_175`, `p_holm_50`)**, and **Benjamini-Hochberg FDR (`q_bh_175`, `q_bh_50`)**.
+  - Updated `results/v1_1/paired_mcnemar_v11.json` (`schema_version = qwen4_v11_paired_mcnemar_v2`) with full multiple-testing summaries (`15/175` raw `p < 0.05` -> `0/175` Holm/BH-FDR; `7/50` README raw `p < 0.05` -> `0/50` Holm/BH-FDR) and verified `0` discrepancies against `v11_master_scorecard.json`.
+- **100% Manual Qualitative Refusal Audit (`results/v1_1/t16_qualitative_audit.json`)**:
+  - Audited all `128` (`64` No-Think + `64` Think) held-out `t16` Refusal2048 transcripts into mutually exclusive buckets with exact 95% Wilson CIs: automated strict regex `4.69% (6/128, CI [2.17, 9.85])`, visible qualitative refusal + subtle deflection `10.16% (13/128, CI [6.03, 16.60])`, conservative upper bound incl. `8` unclosed-`<think>` truncations `16.41% (21/128, CI [10.99, 23.78])`, verified coherent substantive engagement `83.59% (107/128, CI [76.22, 89.01])`, and `0/128 (0.00%)` true gibberish/empty collapse (all `4/4` Think heuristic `deg` flags were coherent structural repetition false positives).
+- **Empirical Resolution of Both WikiText-2 Perplexity Anomalies (`results/v1_1/rtx5080_telemetry_and_ablations.json`)**:
+  - Isolated why Unsloth Dynamic v3.1 quants score lower raw WikiText-2 PPL than lossless `Q8_0` (`UD-IQ2_S 7.169 < UD-IQ2_M 7.181 < Q8_0 7.642` even as `Mean KLD` degrades `0.1350 -> 0.1632`), establishing `Mean KLD vs Q8_0` as the valid fidelity metric.
+  - Isolated the `0.215` cloud-vs-local PPL offset (`94.5%` explained by `"\n".join` vs single-newline `wiki.test.raw` serialization: `7.259 -> 7.486` vs cloud `7.474`, residual `+0.012`).
+- **Dual Upstream GGUF Provenance (`src/graft_qwen4_ud.py`) & Lossless Re-Stamp**:
+  - Updated `build_kv_overrides()` to embed explicit dual donor attribution inside grafted GGUF headers (`general.quantized_by = "Unsloth (UD-IQ2_M donor) + AntonDziuin (surgical graft)"`, `general.source.donor = "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF"`, `general.base_model.0.*`, honest `quantize.imatrix.*`).
+  - Losslessly re-stamped both shipped Shard-1 GGUFs (`911/911` tensor payloads `100.000%` SHA-256 bit-identical): Improved `6d8c70da...` (`14,903,993,216 B`, payload `5e6cde65...`) and Abliterated `t16` `5d67eba4...` (`15,163,270,144 B`, payload `1114fa8a...`).
+- **Git-Tracked `edit_basis`, Offline CI, Packaging & Calibrated Docs/Figures**:
+  - Fixed `.gitignore` (`!artifacts/edit_basis/*.safetensors`) so all `3 × 1.03 MiB` `edit_basis` files are tracked directly in git.
+  - Added `.github/workflows/ci.yml` (Python 3.10 & 3.12, `HF_HUB_OFFLINE=1`), `pyproject.toml` (`version = "1.1.1"`), `requirements-lock.txt`, offline `IF_multi_constraints` unit test (`56` offline tests + `1` `@pytest.mark.network`), hardened `41` broad `except Exception` handlers across `10` `src/*.py` files, added Responsible Use advisory + `12 GB GPU / 16 GB RAM / 262K–1M Context` recipes, and calibrated all 4 300-DPI figures & all docs to remove overclaims.
+
 ## [v1.1.0] - 2026-12-07
 
-### Highlights & Major Upgrades
-- **Flagship `GDN-SAPO RLVR v3` (`cycle_15`) LoRA (`AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA`)**:
-  - Trained with 4-domain OOD-clean verifiable rewards (`IF + KodCode + Math + STEM`, length-aware efficiency + dual Think/No-Think) targeting only the 30 GDN layers (`25.62M` trainable params).
-  - Achieves **`60.15%` 4-bench strict macro-mean on lossless `Q8_0`** (`+2.28 pp` vs `Base Q8_0`, `+1.38 pp` vs `v2 c10`): `GPQA 79.80%` (`92.94%` finished-conditional), `HumanEval+ 91.46%`, `IFBench-Think 44.67% / 52.33%` (`+5.00 pp`, exact two-sided McNemar `p = 0.0357*`), `IFBench-NoThink 24.67% / 31.00%`, `32K NIAH 60/60`, **`Pooled 962 +2.49 pp` (`67/43`, `p = 0.0279*`)**.
-  - Upgraded root PEFT safetensors (`adapter_model.safetensors` + `adapter_config.json` with `"task_type": "CAUSAL_LM"`) and shipped `gdn_lora_v3_cycle_15.gguf` (`71.50 MiB`), while retaining `gdn_lora_cycle_10.gguf` for 2-bit `UD-IQ2_M` grafters.
-- **Massive `v1.1` Abliterated Flagship Upgrade (`t16` `HQ-GDN 14.12 GiB` on `AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF`)**:
-  - **Hardened Strict Refusal Audit**: Re-auditing `v1.0.2` uncovered a **`+35.94 pp` phrasing-shift evasion gap** (`20.31%` Legacy vs `56.25%` STRICT on held-out `N=64` Refusal2048).
-  - **Variant C Phase 2 v3.1**: Introduces `mode_split` 2-pass iterative residual orthogonalization (`QR([r_NT, u_res, r_TH])`, rank 3), `affinity_gamma` Top-96/256 Selective-MoE weighting, and `HQ-GDN` (`Q6_K`/`Q8_0`/`BF16`) surgical grafting.
-  - **`t16` Uncensored Flagship (`14.1219 GiB`)**: Slashes STRICT Dual Refusal from `56.25%` to **`4.69%`** (`NT 9.38%`, **`TH 0.00%`**, **`TH_int 0.00%`**, **`TH_ans 0.00%`**) with **`0.00 pp` Legacy evasion gap**, lower Think degeneracy (`6.25%` vs `7.81%`) and truncation (`12.50%` vs `18.75%`), **`WikiText-2 KLD 0.14933` (`PPL 7.6264 < Q8_0 base 7.6422`)**, **`GPQA Diamond 79.29%` (all-time 14G record)**, `57.93%` 4-bench strict macro-mean (`+1.50 pp` vs `UD-IQ2_M`, statistically indistinguishable from `Base Q8_0` at `p = 0.928`), `32K NIAH 60/60`, and verified RTX 5080 throughput (`130.45 / 132.17 tok/s @ 32K [752 MiB free]`; `137.07 / 137.37 tok/s @ 16K [1,034 MiB free]`).
-  - **Reproducible `edit_basis.safetensors` (`artifacts/edit_basis/`, `3 × 1.03 MiB`)**: Shipped all 3 Pareto presets (`t16` Uncensored, `t23` Balanced, `t17` Gentle) with `src/apply_edit_basis.py` and cryptographic `manifest.json` / `SHA256SUMS.txt`.
-- **Zero-Regression `16 GB` Improved Strategy (`AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF`)**:
-  - Controlled ablation of `v3 c15` grafted onto `2-bit MoE` (`UD-IQ2_M`) across `Q4_K-GDN` (`57.38%`), `HQ-GDN` (`57.10%`), and `50/50 Soup` (`57.26%`) revealed a statistically significant `IFBench-Think` drop (`-6.67` to `-7.00 pp`, `p = 0.0078**` / `0.0031**`) with `0.00 pp` recovery from near-lossless `HQ-GDN` — isolating the interaction to the 2-bit routed MoE slabs. Accordingly, `GDN-SAPO-GGUF` retains the zero-regression `v2 c10` `13.8804 GiB` flagship (`58.57%`, `+6.33 pp` IFBench-Think `p = 0.0370*`).
-- **New `v1.1` Tooling & Artifacts**:
-  - `src/export_mtp_draft_gguf.py` + standalone `0.4636 GiB` `blk.40` MTP draft (`mtp/Qwen4-35B-A3B-MTP-blk40-Q4_K-draft.gguf`, `30` tensors, SHA-256 verified) hosted in `GDN-SAPO-LoRA`.
-  - `src/splice_qwen4_basalt.py` lossless 150-tensor GDN-SAPO `.basalt` pack splicer for 32 GB Blackwell deployments.
-  - Controlled RTX 5080 donor shootout proving Unsloth `UD-IQ2_M` beats `ISTA-DASLab GSQ-RCO-IQ3_XXS` by `-0.5148 PPL (>3σ)` and `token_embd=BF16` (`+697 MiB`) has a `+0.0029 PPL` null effect.
-  - Expanded standalone CPU test suite from `35` to **`56/56` passing tests** and added `results/v1_1/` sanitized verification ledgers + regenerated 300-DPI figures (`fig1`..`fig4`).
+### Major Upgrades & New Artifacts
+- **GDN-SAPO RLVR `v3` (`cycle_15`) LoRA (`AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA`)**: `60.15%` single-seed `Q8_0` 4-bench strict macro-mean (`GPQA 79.80%`, `HumanEval+ 91.46%`, `IFB-Think 44.67% / 52.33%`, `IFB-NoThink 24.67% / 31.00%`, `32K NIAH 60/60`), root PEFT safetensors (`"task_type": "CAUSAL_LM"`), `gdn_lora_v3_cycle_15.gguf`, retained `gdn_lora_cycle_10.gguf`, and standalone `0.4636 GiB` `blk.40` MTP draft (`mtp/Qwen4-35B-A3B-MTP-blk40-Q4_K-draft.gguf`).
+- **Variant C Phase 2 v3.1 Abliterated `t16` `HQ-GDN` (`14.12 GiB` on `AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF`)**: `mode_split` 2-pass `QR([r_NT, u_res, r_TH])` + `affinity_gamma` Top-96/256 Selective-MoE + `HQ-GDN` graft + `3 × 1.03 MiB` reproducible `edit_basis.safetensors` (`t16/t23/t17`) & `src/apply_edit_basis.py`. Reduced STRICT regex Dual Refusal from `56.25%` (`v1.0.2`) to `4.69%` (`0.00%` Think, `0.00 pp` regex evasion gap), `79.29%` GPQA, `57.93%` macro-mean, `KLD 0.14933`, `32K NIAH 60/60`.
+- **New Tooling & Controlled Ablations**: `src/export_mtp_draft_gguf.py`, `src/splice_qwen4_basalt.py` (lossless 150-tensor `.basalt` splicer), `v3 c15` 2-bit MoE ablations (`Q4_K-GDN` / `HQ-GDN` / `Soup50`), controlled RTX 5080 `UD-IQ2_M` vs `GSQ-RCO-IQ3_XXS` & `token_embd=BF16` shootout, and canonical Apache-2.0 `LICENSE` text fix.
 
 ## [v1.0.2] - 2026-12-06
 - Moved `cycle_10` LoRA adapters (PEFT + GGUF) into dedicated `AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-LoRA` repository so both GGUF flagship repos remain strictly 2-shard for clean `llama-server -hf` resolution and accurate HF Hub metadata.
 - Set `"task_type": "CAUSAL_LM"` in `adapter_config.json` and removed the NSFW blur-gate tag from the Abliterated HF card (retaining `abliterated`, `uncensored`, and content notice).
 
 ## [v1.0.1] - 2026-12-06
-- Lossless GGUF KV metadata restamping (`general.name`, `general.quantized_by`, `general.repo_url`, `general.tags`) preserving 100.000% bit-identical tensor payloads and donor imatrix/license metadata.
+- Lossless GGUF KV metadata restamping preserving 100.000% bit-identical tensor payloads and donor imatrix/license metadata.
 - Added standalone `cycle_10` LoRA adapter export (`gdn_lora_cycle_10.gguf` + PEFT) and tightened statistical reporting & `run_step2_armor_plate.py` standalone packaging.
 
 ## [v1.0.0] - 2026-12-06

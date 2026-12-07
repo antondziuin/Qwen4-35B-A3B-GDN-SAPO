@@ -154,6 +154,12 @@ def _tensor_flat_u8(t: Any) -> np.ndarray:
     return arr.view(np.uint8).reshape(-1)
 
 
+DEFAULT_QUANTIZED_BY = "Unsloth (UD-IQ2_M donor) + AntonDziuin (surgical graft)"
+DEFAULT_DONOR_URL = "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF"
+DEFAULT_BASE_MODEL_NAME = "Qwen4-35B-A3B"
+DEFAULT_BASE_MODEL_ORG = "Qwen"
+
+
 def build_kv_overrides(
     *,
     model_name: Optional[str] = None,
@@ -163,10 +169,14 @@ def build_kv_overrides(
     license_str: Optional[str] = None,
     quantized_by: Optional[str] = None,
     repo_url: Optional[str] = None,
+    donor_url: Optional[str] = None,
+    base_model_name: Optional[str] = None,
+    base_model_org: Optional[str] = None,
+    description: Optional[str] = None,
     tags: Optional[Sequence[str]] = None,
     extra_kv: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Build validated GGUF KV metadata overrides while preserving donor attribution keys."""
+    """Build validated GGUF KV metadata overrides preserving honest upstream donor provenance."""
     ov: Dict[str, Any] = {}
     if model_name is not None and str(model_name).strip():
         ov["general.name"] = str(model_name).strip()
@@ -182,6 +192,19 @@ def build_kv_overrides(
         ov["general.quantized_by"] = str(quantized_by).strip()
     if repo_url is not None and str(repo_url).strip():
         ov["general.repo_url"] = str(repo_url).strip()
+    if donor_url is not None and str(donor_url).strip():
+        ov["general.source.donor"] = str(donor_url).strip()
+    has_base_model = False
+    if base_model_name is not None and str(base_model_name).strip():
+        ov["general.base_model.0.name"] = str(base_model_name).strip()
+        has_base_model = True
+    if base_model_org is not None and str(base_model_org).strip():
+        ov["general.base_model.0.organization"] = str(base_model_org).strip()
+        has_base_model = True
+    if has_base_model:
+        ov["general.base_model.count"] = 1
+    if description is not None and str(description).strip():
+        ov["general.description"] = str(description).strip()
     if tags is not None:
         clean_tags = [str(t).strip() for t in tags if str(t).strip()]
         if clean_tags:
@@ -204,6 +227,8 @@ def _write_kv_override(writer: gguf.GGUFWriter, key: str, val: Any) -> None:
         )
     elif isinstance(val, bool):
         writer.add_key_value(key, val, gguf.GGUFValueType.BOOL)
+    elif isinstance(val, int):
+        writer.add_key_value(key, int(val), gguf.GGUFValueType.UINT32)
     elif isinstance(val, str):
         writer.add_key_value(key, val, gguf.GGUFValueType.STRING)
     else:
@@ -1344,8 +1369,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--version", type=str, default=None, help="Override general.version in output GGUF KV metadata")
     ap.add_argument("--organization", type=str, default=None, help="Override general.organization in output GGUF KV metadata")
     ap.add_argument("--license", dest="license_str", type=str, default=None, help="Override general.license in output GGUF KV metadata")
-    ap.add_argument("--quantized-by", type=str, default="AntonDziuin", help="Override general.quantized_by (pass empty string to keep donor)")
+    ap.add_argument("--quantized-by", type=str, default=DEFAULT_QUANTIZED_BY, help="Override general.quantized_by (pass empty string to keep donor)")
     ap.add_argument("--repo-url", type=str, default=None, help="Override general.repo_url in output GGUF KV metadata")
+    ap.add_argument("--donor-url", type=str, default=DEFAULT_DONOR_URL, help="Record upstream donor repo in general.source.donor (pass empty string to omit)")
+    ap.add_argument("--base-model-name", type=str, default=DEFAULT_BASE_MODEL_NAME, help="Record base model name in general.base_model.0.name")
+    ap.add_argument("--base-model-org", type=str, default=DEFAULT_BASE_MODEL_ORG, help="Record base model org in general.base_model.0.organization")
+    ap.add_argument("--description", type=str, default=None, help="Override general.description in output GGUF KV metadata")
     ap.add_argument("--tags", type=str, nargs="*", default=None, help="Override general.tags (comma-separated or repeated)")
     ap.add_argument("--extra-kv", type=str, action="append", default=None, help="Additional KEY=VALUE string KV override(s)")
     ap.add_argument("--restamp-only", action="store_true", help="Losslessly re-stamp KV metadata on --donor-gguf -> --out-gguf without modifying tensor payloads")
@@ -1374,6 +1403,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         license_str=args.license_str,
         quantized_by=args.quantized_by if args.quantized_by else None,
         repo_url=args.repo_url,
+        donor_url=args.donor_url if args.donor_url else None,
+        base_model_name=args.base_model_name if args.base_model_name else None,
+        base_model_org=args.base_model_org if args.base_model_org else None,
+        description=args.description,
         tags=parsed_tags,
         extra_kv=parsed_extra_kv or None,
     )

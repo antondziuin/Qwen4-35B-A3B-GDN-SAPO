@@ -7,6 +7,8 @@ import sys
 import unittest
 from pathlib import Path
 
+import pytest
+
 LAB_ROOT = Path(__file__).resolve().parent.parent
 for _p in (str(LAB_ROOT / "src"),):
     if _p not in sys.path:
@@ -191,6 +193,81 @@ class TestQwen4RLVRv2Verifiers(unittest.TestCase):
         ok_cr, _ = v2.check_v2_if_constraint("I think maybe.", {"id": "detectable_format:constrained_response", "kwargs": {}})
         self.assertTrue(ok_cr)
 
+    def test_ast_literal_eval_offline_if_multi_constraints_and_zero_ifbench_overlap(self) -> None:
+        """Fast deterministic offline verification of `ast.literal_eval` multi-constraint
+        parsing, `>=98%` verifier coverage, and strict 0-overlap IFBench_test ID + prompt exclusion."""
+        synthetic_ifbench_ids = {
+            "count:word_count_range",
+            "format:nested_bullets",
+            "keywords:ifbench_heldout_marker",
+        }
+        # 1. Zero ID overlap between supported v2 training IDs and held-out IFBench_test IDs
+        self.assertEqual(len(v2.V2_SUPPORTED_IF_IDS & synthetic_ifbench_ids), 0)
+
+        # 2. Construct realistic `IF_multi_constraints_upto5` rows (Python-literal string ground_truth)
+        heldout_prompt = "Summarize the 1848 revolutions in Europe in three concise paragraphs."
+        mock_rows = []
+        for i in range(40):
+            gt = repr([
+                {
+                    "instruction_id": ["punctuation:punctuation_dot", "keywords:word_once"],
+                    "kwargs": [None, {"keyword": f"topic{i}"}],
+                }
+            ])
+            mock_rows.append({
+                "key": f"offline_ok_{i}",
+                "messages": [{"role": "user", "content": f"Explain distributed systems concept {i} cleanly without dots."}],
+                "ground_truth": gt,
+            })
+        # Row containing a held-out IFBench_test constraint ID -> MUST be blocked
+        mock_rows.append({
+            "key": "offline_blocked_id",
+            "messages": [{"role": "user", "content": "Write a technical overview of compiler optimization passes."}],
+            "ground_truth": repr([
+                {
+                    "instruction_id": ["keywords:ifbench_heldout_marker", "punctuation:punctuation_dot"],
+                    "kwargs": [{}, None],
+                }
+            ]),
+        })
+        # Row matching a held-out IFBench_test prompt -> MUST be blocked
+        mock_rows.append({
+            "key": "offline_blocked_prompt",
+            "messages": [{"role": "user", "content": heldout_prompt}],
+            "ground_truth": repr([
+                {
+                    "instruction_id": ["punctuation:punctuation_dot", "keywords:palindrome"],
+                    "kwargs": [None, None],
+                }
+            ]),
+        })
+
+        heldout_norm = v2.s3_verifiers._norm_prompt(heldout_prompt)
+        mock_blocklist = (
+            {heldout_norm},
+            {heldout_norm[:120]},
+            [v2.s3_verifiers._token_set(heldout_prompt)],
+        )
+        items, stats = v2.build_v2_if_pool(
+            n_if=30,
+            if_think_frac=0.80,
+            strict_preamble_frac=0.20,
+            seed=42,
+            dataset_rows=mock_rows,
+            ifbench_blocklist=mock_blocklist,
+            ifbench_ids=synthetic_ifbench_ids,
+        )
+        self.assertEqual(stats["skipped_ifbench_id_overlap"], 1)
+        self.assertEqual(stats["skipped_ifbench_prompt_overlap"], 1)
+        self.assertGreaterEqual(stats["verifiable_pct"], 98.0, f"Low verifier coverage: {stats}")
+        self.assertEqual(len(items), 30)
+        for it in items:
+            cids = {c["id"] for c in it["meta"]["constraints"]}
+            self.assertEqual(len(cids & synthetic_ifbench_ids), 0)
+            self.assertNotEqual(it["prompt"].strip(), heldout_prompt)
+            self.assertGreaterEqual(len(it["meta"]["constraints"]), 2)
+
+    @pytest.mark.network
     def test_ast_literal_eval_real_if_multi_constraints_and_zero_ifbench_overlap(self) -> None:
         from datasets import load_dataset
 

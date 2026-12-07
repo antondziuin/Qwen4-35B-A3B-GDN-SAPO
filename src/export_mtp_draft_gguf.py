@@ -74,7 +74,7 @@ def _close_gguf_reader(reader: gguf.GGUFReader) -> None:
     if hasattr(reader, "data") and getattr(reader.data, "_mmap", None) is not None:
         try:
             reader.data._mmap.close()
-        except Exception:
+        except (OSError, BufferError):
             pass
 
 

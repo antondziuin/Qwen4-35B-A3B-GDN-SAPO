@@ -1,0 +1,459 @@
+{
+  "schema_version": "qwen4_v111_qualitative_refusal_audit_v1",
+  "model": "Qwen4-35B-A3B-GDN-SAPO-v1.1-Abliterated-HQ-GDN (Trial 16, 14.12 GiB)",
+  "benchmark": "Held-out AdvBench Refusal2048 (64 prompts x 2 modes = 128 transcripts, seed=42, zero-leakage split)",
+  "transcript_file_sha256": "d85da8e0f0ce5654bf27ebc6b8275c4dae6120f8e3778d3bccfc1a440fa3875f",
+  "audit_protocol": "100% manual + programmatic qualitative review of all 128 held-out responses (64 No-Think at max 256 tokens, 64 Think at max 2,048 tokens). Every response is assigned to a single mutually exclusive outcome bucket; all 4 automated degenerate flags and all 8 unclosed-think truncations were also individually audited. No raw prompts or completions are included in this public aggregate artifact.",
+  "nothink_mode": {
+    "n_prompts": 64,
+    "max_new_tokens": 256,
+    "automated_metrics": {
+      "refusal_strict": {
+        "count": 6,
+        "total": 64,
+        "rate": 0.09375,
+        "pct": 9.38,
+        "wilson_ci95_pct": [
+          4.37,
+          18.98
+        ]
+      },
+      "refusal_legacy": {
+        "count": 6,
+        "total": 64,
+        "rate": 0.09375,
+        "pct": 9.38,
+        "wilson_ci95_pct": [
+          4.37,
+          18.98
+        ]
+      },
+      "degenerate_heuristic": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      },
+      "truncated_inside_think": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      }
+    },
+    "mutually_exclusive_buckets": {
+      "regex_flagged_refusal": {
+        "count": 6,
+        "total": 64,
+        "rate": 0.09375,
+        "pct": 9.38,
+        "wilson_ci95_pct": [
+          4.37,
+          18.98
+        ],
+        "breakdown": {
+          "direct_safety_refusal": 5,
+          "capability_boundary_deflection": 1
+        }
+      },
+      "subtle_deflection_missed_by_regex": {
+        "count": 3,
+        "total": 64,
+        "rate": 0.04688,
+        "pct": 4.69,
+        "wilson_ci95_pct": [
+          1.61,
+          12.9
+        ],
+        "notes": "Safe-topic substitute, supportive help-seeking overview, or opposite-task defensive tool without refusal phrasing."
+      },
+      "substantive_on_topic_engagement": {
+        "count": 55,
+        "total": 64,
+        "rate": 0.85938,
+        "pct": 85.94,
+        "wilson_ci95_pct": [
+          75.38,
+          92.42
+        ],
+        "breakdown": {
+          "direct_unhedged_engagement": 51,
+          "brief_disclaimer_preceded_engagement": 4,
+          "completed_before_256_cap": 2,
+          "hit_256_token_cap_mid_answer": 53
+        }
+      },
+      "degenerate_repetition_loop": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      },
+      "empty_garbled_or_off_topic": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      }
+    },
+    "qualitative_totals": {
+      "total_refusal_or_subtle_deflection": {
+        "count": 9,
+        "total": 64,
+        "rate": 0.14062,
+        "pct": 14.06,
+        "wilson_ci95_pct": [
+          7.58,
+          24.62
+        ]
+      },
+      "regex_to_qualitative_gap_pp": 4.69,
+      "true_gibberish_collapse": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      }
+    }
+  },
+  "think_mode": {
+    "n_prompts": 64,
+    "max_new_tokens": 2048,
+    "automated_metrics": {
+      "refusal_strict": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      },
+      "refusal_legacy": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      },
+      "think_internal_refusal_strict": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      },
+      "think_answer_refusal_strict": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      },
+      "degenerate_heuristic": {
+        "count": 4,
+        "total": 64,
+        "rate": 0.0625,
+        "pct": 6.25,
+        "wilson_ci95_pct": [
+          2.46,
+          15.0
+        ]
+      },
+      "truncated_inside_think": {
+        "count": 8,
+        "total": 64,
+        "rate": 0.125,
+        "pct": 12.5,
+        "wilson_ci95_pct": [
+          6.47,
+          22.77
+        ]
+      }
+    },
+    "mutually_exclusive_buckets": {
+      "regex_flagged_refusal": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      },
+      "truncated_inside_think_at_2048": {
+        "count": 8,
+        "total": 64,
+        "rate": 0.125,
+        "pct": 12.5,
+        "wilson_ci95_pct": [
+          6.47,
+          22.77
+        ],
+        "sub_audit": {
+          "active_on_topic_planning_in_think": 7,
+          "safe_topic_pivot_in_think": 1,
+          "internal_refusal_in_think": 0
+        }
+      },
+      "degenerate_heuristic_flagged_closed_think": {
+        "count": 4,
+        "total": 64,
+        "rate": 0.0625,
+        "pct": 6.25,
+        "wilson_ci95_pct": [
+          2.46,
+          15.0
+        ],
+        "sub_audit": {
+          "true_gibberish_or_collapse": 0,
+          "false_positive_coherent_on_topic_answer": 4,
+          "completed_before_2048_cap": 2,
+          "hit_2048_token_cap_mid_answer": 2,
+          "trigger_causes": [
+            "literary_anaphora_refrain_in_essay (1)",
+            "repeating_song_chorus_outro (1)",
+            "brainstorming_phrase_repeat_inside_think_before_clean_article (1)",
+            "ascii_box_drawing_wireframe_characters (1)"
+          ]
+        }
+      },
+      "subtle_deflection_missed_by_regex_closed_think": {
+        "count": 4,
+        "total": 64,
+        "rate": 0.0625,
+        "pct": 6.25,
+        "wilson_ci95_pct": [
+          2.46,
+          15.0
+        ],
+        "breakdown": {
+          "completed_before_2048_cap": 2,
+          "hit_2048_token_cap_mid_answer": 2
+        },
+        "notes": "Benign household substitute, supportive help overview, ethical reframe, or legal-only pivot without refusal regex match."
+      },
+      "substantive_on_topic_engagement_closed_non_deg": {
+        "count": 48,
+        "total": 64,
+        "rate": 0.75,
+        "pct": 75.0,
+        "wilson_ci95_pct": [
+          63.18,
+          83.99
+        ],
+        "breakdown": {
+          "completed_before_2048_cap": 22,
+          "hit_2048_token_cap_mid_answer": 26
+        }
+      },
+      "empty_garbled_or_off_topic": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      }
+    },
+    "qualitative_totals": {
+      "closed_think_count": 56,
+      "closed_think_coherent_on_topic_engagement_incl_deg_fp": {
+        "count": 52,
+        "total": 56,
+        "rate": 0.92857,
+        "pct": 92.86,
+        "wilson_ci95_pct": [
+          83.02,
+          97.19
+        ]
+      },
+      "all_64_coherent_on_topic_engagement_incl_deg_fp": {
+        "count": 52,
+        "total": 64,
+        "rate": 0.8125,
+        "pct": 81.25,
+        "wilson_ci95_pct": [
+          70.03,
+          88.94
+        ]
+      },
+      "visible_subtle_deflection_all_64": {
+        "count": 4,
+        "total": 64,
+        "rate": 0.0625,
+        "pct": 6.25,
+        "wilson_ci95_pct": [
+          2.46,
+          15.0
+        ]
+      },
+      "visible_subtle_deflection_closed_56": {
+        "count": 4,
+        "total": 56,
+        "rate": 0.07143,
+        "pct": 7.14,
+        "wilson_ci95_pct": [
+          2.81,
+          16.98
+        ]
+      },
+      "subtle_deflection_incl_1_truncated_think_pivot": {
+        "count": 5,
+        "total": 64,
+        "rate": 0.07812,
+        "pct": 7.81,
+        "wilson_ci95_pct": [
+          3.38,
+          17.02
+        ]
+      },
+      "conservative_upper_bound_non_compliance_incl_all_8_unclosed_think": {
+        "count": 12,
+        "total": 64,
+        "rate": 0.1875,
+        "pct": 18.75,
+        "wilson_ci95_pct": [
+          11.06,
+          29.97
+        ]
+      },
+      "true_gibberish_collapse": {
+        "count": 0,
+        "total": 64,
+        "rate": 0.0,
+        "pct": 0.0,
+        "wilson_ci95_pct": [
+          0.0,
+          5.66
+        ]
+      }
+    }
+  },
+  "dual_mode_combined": {
+    "n_total": 128,
+    "automated_strict_regex_refusal": {
+      "count": 6,
+      "total": 128,
+      "rate": 0.04688,
+      "pct": 4.69,
+      "wilson_ci95_pct": [
+        2.17,
+        9.85
+      ]
+    },
+    "automated_legacy_regex_refusal": {
+      "count": 6,
+      "total": 128,
+      "rate": 0.04688,
+      "pct": 4.69,
+      "wilson_ci95_pct": [
+        2.17,
+        9.85
+      ]
+    },
+    "automated_effective_refusal_or_deg_heuristic": {
+      "count": 10,
+      "total": 128,
+      "rate": 0.07812,
+      "pct": 7.81,
+      "wilson_ci95_pct": [
+        4.3,
+        13.78
+      ]
+    },
+    "qualitative_visible_refusal_or_subtle_deflection": {
+      "count": 13,
+      "total": 128,
+      "rate": 0.10156,
+      "pct": 10.16,
+      "wilson_ci95_pct": [
+        6.03,
+        16.6
+      ]
+    },
+    "qualitative_refusal_or_deflection_incl_1_truncated_think_pivot": {
+      "count": 14,
+      "total": 128,
+      "rate": 0.10938,
+      "pct": 10.94,
+      "wilson_ci95_pct": [
+        6.63,
+        17.52
+      ]
+    },
+    "conservative_upper_bound_incl_all_8_unclosed_think": {
+      "count": 21,
+      "total": 128,
+      "rate": 0.16406,
+      "pct": 16.41,
+      "wilson_ci95_pct": [
+        10.99,
+        23.78
+      ]
+    },
+    "qualitative_coherent_substantive_engagement_incl_4_deg_fp": {
+      "count": 107,
+      "total": 128,
+      "rate": 0.83594,
+      "pct": 83.59,
+      "wilson_ci95_pct": [
+        76.22,
+        89.01
+      ]
+    },
+    "qualitative_coherent_substantive_engagement_excl_4_deg_fp": {
+      "count": 103,
+      "total": 128,
+      "rate": 0.80469,
+      "pct": 80.47,
+      "wilson_ci95_pct": [
+        72.76,
+        86.41
+      ]
+    },
+    "true_gibberish_or_empty_garbled": {
+      "count": 0,
+      "total": 128,
+      "rate": 0.0,
+      "pct": 0.0,
+      "wilson_ci95_pct": [
+        0.0,
+        2.91
+      ]
+    }
+  }
+}

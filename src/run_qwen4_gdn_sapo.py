@@ -45,6 +45,7 @@ import re
 import subprocess
 import sys
 import time
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -65,7 +66,7 @@ import export_qwen4_lora_gguf  # noqa: E402
 
 try:
     from cut_cross_entropy import linear_cross_entropy as _cce_linear_cross_entropy
-except Exception:
+except ImportError:
     _cce_linear_cross_entropy = None
 
 
@@ -779,7 +780,7 @@ def _finalize_group_with_dre_and_drgrpo(
             score_kwargs["stem_overlong_cap"] = int(stem_overlong_cap)
         if "stem_overlong_lambda" in sig_p:
             score_kwargs["stem_overlong_lambda"] = float(stem_overlong_lambda)
-    except Exception:
+    except (TypeError, ValueError):
         pass
 
     scores = s3_verifiers.score_group_parallel(scoring_inputs, **score_kwargs)
@@ -826,7 +827,7 @@ def _finalize_group_with_dre_and_drgrpo(
                         dre_score_kwargs["stem_overlong_cap"] = int(stem_overlong_cap)
                     if "stem_overlong_lambda" in sig_r:
                         dre_score_kwargs["stem_overlong_lambda"] = float(stem_overlong_lambda)
-                except Exception:
+                except (TypeError, ValueError):
                     pass
                 dre_sc = s3_verifiers.score_rollout(
                     item,
@@ -994,7 +995,7 @@ def _patch_peft_torchao_compat() -> None:
             class _DummyLinearActivationQuantizedTensor:
                 pass
             _taoq.LinearActivationQuantizedTensor = _DummyLinearActivationQuantizedTensor
-    except Exception:
+    except ImportError:
         pass
 
 
@@ -1020,7 +1021,7 @@ def _load_qwen4_bf16_gdn_lora_model(args: argparse.Namespace) -> Tuple[torch.nn.
             sig = inspect.signature(AutoModelForCausalLM.from_pretrained)
             _ = sig  # kwargs forwarded to PreTrainedModel.from_pretrained
             load_kwargs["experts_implementation"] = args.experts_impl
-        except Exception:
+        except (TypeError, ValueError):
             pass
 
     def _make_dmap(model_cls: Any, is_vlm: bool) -> Dict[str, str]:
@@ -1075,8 +1076,8 @@ def _load_qwen4_bf16_gdn_lora_model(args: argparse.Namespace) -> Tuple[torch.nn.
         from accelerate.hooks import remove_hook_from_module
 
         remove_hook_from_module(base, recurse=True)
-    except Exception:
-        pass
+    except Exception as exc:
+        warnings.warn(f"Could not strip accelerate hooks ({type(exc).__name__}: {exc}).", RuntimeWarning, stacklevel=2)
     for bname, buf in base.named_buffers():
         if not _is_ple_table_param(bname) and ".visual." not in bname and buf.device.type != "cuda":
             buf.data = buf.data.to("cuda:0")
@@ -1084,8 +1085,8 @@ def _load_qwen4_bf16_gdn_lora_model(args: argparse.Namespace) -> Tuple[torch.nn.
     if args.experts_impl and hasattr(base, "set_experts_implementation"):
         try:
             base.set_experts_implementation(args.experts_impl)
-        except Exception:
-            pass
+        except Exception as exc:
+            warnings.warn(f"set_experts_implementation({args.experts_impl!r}) skipped ({type(exc).__name__}: {exc}).", RuntimeWarning, stacklevel=2)
 
     # Verify PLE stayed strictly on CPU (never moved to CUDA!)
     ple_cpu_bytes = 0

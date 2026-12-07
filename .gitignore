@@ -19,6 +19,7 @@ venv/
 # Large Model Artifacts & Scratch
 *.gguf
 *.safetensors
+!artifacts/edit_basis/*.safetensors
 *.bin
 *.pt
 *.pth

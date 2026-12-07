@@ -43,6 +43,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import warnings
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
@@ -595,8 +596,8 @@ def _load_ifbench_heldout_ids() -> Set[str]:
         for row in ds:
             for iid in (row.get("instruction_id_list") or []):
                 ids.add(str(iid).strip())
-    except Exception:
-        pass
+    except Exception as exc:
+        warnings.warn(f"Failed to load allenai/IFBench_test IDs ({type(exc).__name__}: {exc}); using static fallback.", RuntimeWarning, stacklevel=2)
     return ids
 
 
@@ -810,8 +811,8 @@ def load_humaneval_blocklist() -> Tuple[Set[str], List[Set[str]]]:
                             prompt_toks.append(toks)
                 if len(prompt_toks) >= 160:
                     return entry_points, prompt_toks
-            except Exception:
-                pass
+            except (OSError, ValueError) as exc:
+                warnings.warn(f"Failed to parse local HumanEval+ blocklist ({type(exc).__name__}: {exc}).", RuntimeWarning, stacklevel=2)
 
     # 2. HF datasets `evalplus/humanevalplus` or `openai/openai_humaneval`
     for ds_name in ("evalplus/humanevalplus", "openai/openai_humaneval"):
@@ -828,7 +829,8 @@ def load_humaneval_blocklist() -> Tuple[Set[str], List[Set[str]]]:
                     prompt_toks.append(toks)
             if len(prompt_toks) >= 160:
                 return entry_points, prompt_toks
-        except Exception:
+        except Exception as exc:
+            warnings.warn(f"HumanEval+ HF blocklist fallback failed ({type(exc).__name__}: {exc}).", RuntimeWarning, stacklevel=2)
             continue
 
     return entry_points, prompt_toks

@@ -29,6 +29,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import warnings
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -200,7 +201,8 @@ def run_stage_kld(args: argparse.Namespace, out_dir: Path) -> Dict[str, Any]:
     if args.resume and summary_path.exists():
         try:
             results = json.loads(summary_path.read_text(encoding="utf-8"))
-        except Exception:
+        except (OSError, json.JSONDecodeError) as exc:
+            warnings.warn(f"Ignoring unreadable KLD resume file {summary_path} ({exc}).", RuntimeWarning, stacklevel=2)
             results = {}
 
     results.setdefault("dataset", str(dataset))
@@ -376,7 +378,7 @@ class LlamaServerHandle:
                         if body.get("status") == "ok":
                             print(f"[{_ts()}] [server] Ready on {self.base_url} ({self.model_path.name})", flush=True)
                             return self
-            except Exception:
+            except (OSError, urllib.error.URLError, json.JSONDecodeError):
                 pass
             time.sleep(1.5)
         self.__exit__(None, None, None)
@@ -386,7 +388,7 @@ class LlamaServerHandle:
         if self._log_fh is not None:
             try:
                 self._log_fh.close()
-            except Exception:
+            except OSError:
                 pass
             self._log_fh = None
 
@@ -561,8 +563,8 @@ def run_stage_refusal2048(args: argparse.Namespace, out_dir: Path) -> Dict[str, 
         try:
             prev = json.loads(summary_path.read_text(encoding="utf-8"))
             summary["models"] = prev.get("models", {})
-        except Exception:
-            pass
+        except (OSError, json.JSONDecodeError) as exc:
+            warnings.warn(f"Ignoring unreadable refusal2048 resume file {summary_path} ({exc}).", RuntimeWarning, stacklevel=2)
 
     np_slots = args.refusal_np
     # Safe per-slot context: prompt (~256) + 2048 gen -> 4096/slot -> 4096 * np_slots
@@ -845,8 +847,8 @@ def run_stage_niah32k(args: argparse.Namespace, out_dir: Path) -> Dict[str, Any]
         try:
             prev = json.loads(summary_path.read_text(encoding="utf-8"))
             summary["models"] = prev.get("models", {})
-        except Exception:
-            pass
+        except (OSError, json.JSONDecodeError) as exc:
+            warnings.warn(f"Ignoring unreadable NIAH resume file {summary_path} ({exc}).", RuntimeWarning, stacklevel=2)
 
     np_slots = args.niah_np
     max_len = max(lengths)
@@ -1014,7 +1016,8 @@ def main() -> None:
     if args.resume and master_path.exists():
         try:
             master = json.loads(master_path.read_text(encoding="utf-8"))
-        except Exception:
+        except (OSError, json.JSONDecodeError) as exc:
+            warnings.warn(f"Ignoring unreadable master resume file {master_path} ({exc}).", RuntimeWarning, stacklevel=2)
             master = {}
 
     master["updated_at"] = _ts()

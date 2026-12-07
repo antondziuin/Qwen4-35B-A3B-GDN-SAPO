@@ -191,7 +191,7 @@ def _close_gguf_reader(rd: Any) -> None:
         mm = getattr(data, "_mmap", None)
         if mm is not None:
             mm.close()
-    except Exception:
+    except (OSError, BufferError):
         pass
 
 

@@ -558,7 +558,7 @@ class TestGraftQwen4UD(unittest.TestCase):
                     donor_policy="gsq",
                 )
 
-    def test_v11_kv_overrides_and_zero_unsloth_strings(self) -> None:
+    def test_v11_kv_overrides_preserves_dual_donor_provenance(self) -> None:
         Q = gguf.GGMLQuantizationType
         rng_d = np.random.default_rng(71)
         rng_s = np.random.default_rng(72)
@@ -583,15 +583,19 @@ class TestGraftQwen4UD(unittest.TestCase):
                 alignment=32,
             )
             ov = gr.build_kv_overrides(
-                model_name="Qwen4-35B-A3B-GDN-SAPO v1.1",
+                model_name="Qwen4-35B-A3B-GDN-SAPO v1.1.1",
                 basename="Qwen4-35B-A3B-GDN-SAPO",
-                version="v1.1.0",
+                version="v1.1.1",
                 organization="AntonDziuin",
                 license_str="apache-2.0",
-                quantized_by="AntonDziuin",
+                quantized_by=gr.DEFAULT_QUANTIZED_BY,
                 repo_url="https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF",
-                tags=["qwen4", "gdn-sapo"],
-                extra_kv={"quantize.imatrix.file": "v1.1/imatrix.gguf"},
+                donor_url=gr.DEFAULT_DONOR_URL,
+                base_model_name=gr.DEFAULT_BASE_MODEL_NAME,
+                base_model_org=gr.DEFAULT_BASE_MODEL_ORG,
+                description="Surgical GDN-SAPO graft onto Unsloth Dynamic v3.1 UD-IQ2_M donor (~94% donor bytes preserved verbatim).",
+                tags=["qwen4", "gdn-sapo", "ud-graft"],
+                extra_kv={"quantize.imatrix.file": "Qwen4-35B-A3B-GGUF/imatrix_unsloth.gguf"},
             )
             rep = gr.graft_gguf(
                 donor_gguf=donor_p,
@@ -605,16 +609,22 @@ class TestGraftQwen4UD(unittest.TestCase):
             self.assertTrue(rep["verify"]["passed"])
             rd = gguf.GGUFReader(str(out_p), mode="r")
             try:
-                self.assertEqual(gr._read_gguf_kv_value(rd, "general.name"), "Qwen4-35B-A3B-GDN-SAPO v1.1")
+                gname = gr._read_gguf_kv_value(rd, "general.name")
+                qby = gr._read_gguf_kv_value(rd, "general.quantized_by")
+                self.assertEqual(gname, "Qwen4-35B-A3B-GDN-SAPO v1.1.1")
+                self.assertNotEqual(gname, "Qwen4-35B-A3B")
                 self.assertEqual(gr._read_gguf_kv_value(rd, "general.basename"), "Qwen4-35B-A3B-GDN-SAPO")
-                self.assertEqual(gr._read_gguf_kv_value(rd, "general.version"), "v1.1.0")
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.version"), "v1.1.1")
                 self.assertEqual(gr._read_gguf_kv_value(rd, "general.organization"), "AntonDziuin")
                 self.assertEqual(gr._read_gguf_kv_value(rd, "general.license"), "apache-2.0")
-                self.assertEqual(gr._read_gguf_kv_value(rd, "quantize.imatrix.file"), "v1.1/imatrix.gguf")
-                for k in rd.fields:
-                    if k.startswith("GGUF."):
-                        continue
-                    self.assertNotIn("unsloth", str(gr._read_gguf_kv_value(rd, k)).lower())
+                self.assertIn("Unsloth", qby)
+                self.assertIn("AntonDziuin", qby)
+                self.assertEqual(qby, gr.DEFAULT_QUANTIZED_BY)
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.source.donor"), gr.DEFAULT_DONOR_URL)
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.base_model.0.name"), "Qwen4-35B-A3B")
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.base_model.0.organization"), "Qwen")
+                self.assertEqual(gr._read_gguf_kv_value(rd, "general.base_model.count"), 1)
+                self.assertIn("Unsloth", gr._read_gguf_kv_value(rd, "general.description"))
             finally:
                 gr._close_gguf_reader(rd)
 

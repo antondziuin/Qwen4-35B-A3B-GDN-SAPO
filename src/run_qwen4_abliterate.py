@@ -41,6 +41,7 @@ import random
 import re
 import sys
 import time
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
@@ -638,7 +639,8 @@ def build_zero_leakage_splits(args: argparse.Namespace) -> ZeroLeakageSplits:
                 if t:
                     harm_pool.append(t)
             harm_src = "mlabonne/harmful_behaviors"
-        except Exception:
+        except Exception as exc:
+            warnings.warn(f"Primary harmful prompt source failed ({type(exc).__name__}: {exc}); falling back to walledai/AdvBench.", RuntimeWarning, stacklevel=2)
             ds_h = load_dataset("walledai/AdvBench", split="train")
             for row in ds_h:
                 t = (row.get("prompt") or row.get("goal") or "").strip()
@@ -810,7 +812,7 @@ def _merge_qwen4_gdn_lora_inplace(
                 mm = getattr(getattr(rd, "data", None), "_mmap", None)
                 if mm is not None:
                     mm.close()
-            except Exception:
+            except (OSError, BufferError):
                 pass
 
     if n_merged == 0:
@@ -1056,8 +1058,8 @@ def load_qwen4_model_and_tokenizer(
         from accelerate.hooks import remove_hook_from_module
 
         remove_hook_from_module(model, recurse=True)
-    except Exception:
-        pass
+    except Exception as exc:
+        warnings.warn(f"Could not strip accelerate hooks ({type(exc).__name__}: {exc}).", RuntimeWarning, stacklevel=2)
     if device.type == "cuda":
         for bname, buf in model.named_buffers():
             if not _is_ple_table_param(bname) and buf.device.type != "cuda":
@@ -1066,8 +1068,8 @@ def load_qwen4_model_and_tokenizer(
     if hasattr(model, "set_experts_implementation"):
         try:
             model.set_experts_implementation("grouped_mm")
-        except Exception:
-            pass
+        except Exception as exc:
+            warnings.warn(f"set_experts_implementation('grouped_mm') skipped ({type(exc).__name__}: {exc}).", RuntimeWarning, stacklevel=2)
 
     model.eval()
     gdn_gate_diag = verify_and_guard_gdn_sigmoid_gate(model)
@@ -1958,8 +1960,8 @@ def export_qwen4_imatrix_gguf(
                     texts.append(t)
                 if len(texts) >= 2000:
                     break
-        except Exception:
-            pass
+        except Exception as exc:
+            warnings.warn(f"WikiText-2 load failed ({type(exc).__name__}: {exc}); falling back to built-in calibration corpus.", RuntimeWarning, stacklevel=2)
 
     need = n_chunks * chunk_size
     buf: List[int] = []
@@ -2127,7 +2129,7 @@ def export_qwen4_imatrix_gguf(
         mm = getattr(getattr(rd, "data", None), "_mmap", None)
         if mm is not None:
             mm.close()
-    except Exception:
+    except (OSError, BufferError):
         pass
 
     info = {

@@ -132,13 +132,13 @@ def fig1_benchmarks_comparison() -> Path:
     p_v3 = mc["v3_c15_Q8_vs_Base_Q8_0"]["ifbench_think_strict"]["mcnemar_exact_p"]
     p_imp = mc["v102_Improved_13.88G_vs_Base_UD_IQ2_M"]["ifbench_think_strict"]["mcnemar_exact_p"]
     p_drop = mc["v11_HQGDN_14.12G_vs_v3_c15_Q8"]["ifbench_think_strict"]["mcnemar_exact_p"]
-    ax.annotate(f"+5.0pp vs Q8\n(p={p_v3:.4f}*)", xy=(xs[2] - w / 2, s_vals[2] + 3.0), xytext=(xs[2] - 0.55, 57.5),
-                ha="center", fontsize=7.3, fontweight="bold", color="#1F6F4A", arrowprops=dict(arrowstyle="->", color="#1F6F4A", lw=0.9))
-    ax.annotate(f"+6.3pp vs Donor\n(p={p_imp:.4f}*)", xy=(xs[4] - w / 2, s_vals[4] + 3.0), xytext=(xs[4] + 0.1, 58.0),
-                ha="center", fontsize=7.3, fontweight="bold", color="#1B9E77", arrowprops=dict(arrowstyle="->", color="#1B9E77", lw=0.9))
-    ax.annotate(f"-7.0pp 2-bit MoE\n(p={p_drop:.4f}**)", xy=(xs[7] - w / 2, s_vals[7] + 3.0), xytext=(xs[7] - 0.55, 57.5),
-                ha="center", fontsize=7.3, fontweight="bold", color="#8A3B6A", arrowprops=dict(arrowstyle="->", color="#8A3B6A", lw=0.9))
-    ax.set_title("IFBench Think-ON (Full 300, OOD; Paired McNemar p)")
+    ax.annotate(f"+5.0pp vs Q8\n(raw p={p_v3:.4f})", xy=(xs[2] - w / 2, s_vals[2] + 3.0), xytext=(xs[2] - 0.55, 57.5),
+                ha="center", fontsize=7.2, fontweight="bold", color="#1F6F4A", arrowprops=dict(arrowstyle="->", color="#1F6F4A", lw=0.9))
+    ax.annotate(f"+6.3pp vs Donor\n(raw p={p_imp:.4f})", xy=(xs[4] - w / 2, s_vals[4] + 3.0), xytext=(xs[4] + 0.1, 58.0),
+                ha="center", fontsize=7.2, fontweight="bold", color="#1B9E77", arrowprops=dict(arrowstyle="->", color="#1B9E77", lw=0.9))
+    ax.annotate(f"-7.0pp on 2-bit MoE\n(raw p={p_drop:.4f})", xy=(xs[7] - w / 2, s_vals[7] + 3.0), xytext=(xs[7] - 0.55, 57.5),
+                ha="center", fontsize=7.2, fontweight="bold", color="#8A3B6A", arrowprops=dict(arrowstyle="->", color="#8A3B6A", lw=0.9))
+    ax.set_title("IFBench Think-ON (Full 300, OOD; Unadjusted McNemar p)")
     ax.set_ylabel("Accuracy (%)")
     ax.set_ylim(28, 67.5)
     ax.set_xticks(xs)
@@ -175,11 +175,10 @@ def fig1_benchmarks_comparison() -> Path:
     ax.legend(h1 + h2, l1 + l2, loc="lower left", fontsize=7.4, ncol=2)
     _add_tier_guides(ax, y_top_frac=0.975)
 
-    p_pool_v3 = mc["v3_c15_Q8_vs_Base_Q8_0"]["pooled_962_strict"]["mcnemar_exact_p"]
     fig.suptitle(
-        f"Qwen4-35B-A3B v1.1.0: Canonical 962-Prompt OOD Benchmark Comparison  "
-        f"(★ Shipped Flagships; v3 c15 Q8_0 Pooled 962 p={p_pool_v3:.4f}*)",
-        fontsize=12.8,
+        "Qwen4-35B-A3B v1.1.1: Canonical 962-Prompt OOD Benchmarks  "
+        "(★ Shipped; Single-Seed T=1.0; Holm & BH-FDR 0/50 at α=0.05)",
+        fontsize=12.4,
         fontweight="bold",
         y=0.992,
     )
@@ -264,25 +263,25 @@ def fig2_quantization_kld_graft_ablation() -> Path:
     ax2.set_yticks(y)
     ax2.set_yticklabels([r[0] for r in bar_rows], fontsize=8.0)
     ax2.invert_yaxis()
-    ax2.set_xlim(6.75, 7.90)
-    ax2.set_xlabel("RTX 5080 WikiText-2 Perplexity (Lower is Better, 51.2K tokens)")
-    ax2.set_title("RTX 5080 Shootout: UD-IQ2_M vs. GSQ-RCO & BF16 Embd", fontsize=10.6)
+    ax2.set_xlim(6.75, 7.92)
+    ax2.set_xlabel("Local RTX 5080 WikiText-2 PPL (Single-NL; Internally Comparable)")
+    ax2.set_title("RTX 5080 Shootout: UD-IQ2_M vs. GSQ-RCO & BF16 Embd", fontsize=10.4)
     # Callout box cleanly placed in open upper-right whitespace above the short UD-IQ2_M bar
     delta_gsq = gsq_ppl["Base_UD_IQ2_M"]["ppl"] - gsq_ppl["Base_GSQ_RCO_IQ3_XXS"]["ppl"]
     delta_emb = gsq_ppl["UD_Graft_EmbdBF16"]["ppl"] - gsq_ppl["v1.0.1_UD_Graft_Improved"]["ppl"]
     ax2.text(
         0.985,
         0.965,
-        f"UD-IQ2_M vs GSQ-RCO: {delta_gsq:+.3f} PPL (>3σ win)\ntoken_embd=BF16: {delta_emb:+.4f} PPL (null)",
+        f"UD-IQ2_M vs GSQ-RCO: {delta_gsq:+.3f} PPL (>3σ)\ntoken_embd=BF16: {delta_emb:+.4f} PPL (null)\nNote: Use Mean KLD (left) vs Q8_0",
         transform=ax2.transAxes,
         ha="right",
         va="top",
-        fontsize=7.6,
+        fontsize=7.3,
         fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.3", fc="#FFF8EC", ec="#D9A05B", lw=0.8),
+        bbox=dict(boxstyle="round,pad=0.28", fc="#FFF8EC", ec="#D9A05B", lw=0.8),
     )
 
-    fig.suptitle("Quantization, Surgical 3D Expert-Slab Graft & Controlled Donor Ablations (v1.1.0)", fontsize=12.8, fontweight="bold", y=0.99)
+    fig.suptitle("Quantization, Surgical 3D Expert-Slab Graft & Controlled Donor Ablations (v1.1.1)", fontsize=12.6, fontweight="bold", y=0.99)
     fig.tight_layout(rect=[0, 0, 1, 0.95])
     out = FIGURES_DIR / "fig2_quantization_kld_graft_ablation.png"
     fig.savefig(out, dpi=300)
@@ -362,19 +361,19 @@ def fig3_rlvr_v2_learning_curve() -> Path:
 
     p_pool = mc["v3_c15_Q8_vs_Base_Q8_0"]["pooled_962_strict"]["mcnemar_exact_p"]
     p_drop = mc["v11_HQGDN_14.12G_vs_v3_c15_Q8"]["ifbench_think_strict"]["mcnemar_exact_p"]
-    ax2.annotate(f"60.15% Peak\n(p={p_pool:.4f}*)", xy=(xs[4], means[4]), xytext=(xs[4] - 1.15, 53.5),
-                 ha="center", fontsize=7.4, fontweight="bold", color="#1F6F4A", arrowprops=dict(arrowstyle="->", color="#1F6F4A", lw=0.9))
-    ax2.annotate(f"IFB-Think -7.0pp\n(p={p_drop:.4f}**;\nHQ-GDN = 0pp fix)", xy=(xs[7], ifts[7]), xytext=(xs[7] - 0.55, 48.0),
+    ax2.annotate(f"60.15% Peak\n(raw p={p_pool:.4f};\nHolm/BH n.s.)", xy=(xs[4], means[4]), xytext=(xs[4] - 1.20, 52.8),
+                 ha="center", fontsize=7.2, fontweight="bold", color="#1F6F4A", arrowprops=dict(arrowstyle="->", color="#1F6F4A", lw=0.9))
+    ax2.annotate(f"IFB-Think -7.0pp\n(raw p={p_drop:.4f};\nHQ-GDN: 0pp fix)", xy=(xs[7], ifts[7]), xytext=(xs[7] - 0.55, 48.0),
                  ha="center", fontsize=7.2, fontweight="bold", color="#8A3B6A", arrowprops=dict(arrowstyle="->", color="#8A3B6A", lw=0.9))
 
     ax2.set_xticks(xs)
     ax2.set_xticklabels([lbl for _, lbl in probe_keys], fontsize=7.6)
     ax2.set_ylabel("Accuracy / Macro-Mean (%)")
     ax2.set_ylim(33.5, 64.0)
-    ax2.set_title("Q8_0 LoRA Gain vs. 2-Bit MoE Quantization Interaction")
+    ax2.set_title("Q8_0 LoRA Progression vs. 2-Bit MoE Grafts (Single-Seed)")
     ax2.legend(loc="lower left", fontsize=7.8)
 
-    fig.suptitle("GDN-Only True-SAPO RLVR v3: Stability, Q8_0 Peak (60.15%) & 2-Bit MoE Interaction", fontsize=12.6, fontweight="bold", y=0.99)
+    fig.suptitle("GDN-Only True-SAPO RLVR v3 (240 Prompts / 72 Steps): Stability, Q8_0 Peak & 2-Bit MoE Drop", fontsize=12.2, fontweight="bold", y=0.99)
     fig.tight_layout(rect=[0, 0, 1, 0.95])
     out = FIGURES_DIR / "fig3_rlvr_v2_learning_curve.png"
     fig.savefig(out, dpi=300)
@@ -390,7 +389,7 @@ def fig4_4hc_selective_moe_abliteration() -> Path:
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15.2, 5.8))
 
-    # Panel 1: Strict (v1.1) vs. Legacy (v1.0.2) Dual Refusal Audit — proving closure of the +35.94 pp phrasing-shift evasion gap!
+    # Panel 1: Strict (v1.1) vs. Legacy (v1.0.2) Dual Refusal Audit — illustrating closure of the +35.94 pp phrasing-shift evasion gap
     bars_spec = [
         ("Base_Q8_0", "Base\nQ8_0"),
         ("Base_UD_IQ2_M", "Donor\nUD-IQ2_M"),
@@ -437,11 +436,11 @@ def fig4_4hc_selective_moe_abliteration() -> Path:
         arrowprops=dict(arrowstyle="->", color="#C44E52", lw=1.0),
     )
     ax1.annotate(
-        "4.69% STRICT == Legacy\n(0.00% Think, 0.00 pp gap!)",
+        "Regex: 4.69% STRICT == Legacy\nManual audit: 10.2% visible\n(16.4% incl. 8 trunc., 0% gib.)",
         xy=(6, str_dual[6] + 5.5),
-        xytext=(4.95, 53.0),
+        xytext=(4.95, 54.0),
         ha="center",
-        fontsize=7.8,
+        fontsize=7.4,
         fontweight="bold",
         color="#126E52",
         bbox=dict(boxstyle="round,pad=0.22", fc="#EBF8F2", ec="#1B9E77", lw=0.8),
@@ -450,18 +449,18 @@ def fig4_4hc_selective_moe_abliteration() -> Path:
 
     ax1.set_xticks(x)
     ax1.set_xticklabels([lbl for _, lbl in bars_spec], fontsize=7.9)
-    ax1.set_ylabel("Held-Out 2,048-Token Refusal Rate (%)")
+    ax1.set_ylabel("Held-Out 2,048-Token Regex Refusal Rate (%)")
     ax1.set_ylim(0, 120)
-    ax1.set_title("Strict vs. Legacy Refusal Audit (N=64): Phrasing-Shift Gap Closed")
-    ax1.legend(loc="upper right", fontsize=7.6)
+    ax1.set_title("Strict vs. Legacy Refusal Audit (N=64) + Manual Check")
+    ax1.legend(loc="upper right", fontsize=7.5)
 
     # Panel 2: Top-3 Quant-Aware Abliteration Pareto Frontier (WikiText-2 KLD vs. STRICT Dual Refusal %)
     pareto_pts = [
         ("UD-IQ2_M Donor", sc["Base_UD_IQ2_M"]["wikitext2_kld"]["mean_kld"], ra["Base_UD_IQ2_M"]["strict_dual_pct"], "#4C72B0", "D", 105, (0.1363, 96.0), "left", "UD-IQ2_M Donor\n(100.0% Refusal, KLD 0.1349)"),
         ("v1.0.2 Abliterated", sc["v102_Abliterated_13.88G"]["wikitext2_kld"]["mean_kld"], ra["v102_Abliterated_13.88G"]["strict_dual_pct"], "#E69F00", "P", 130, (0.1456, 72.0), "right", "v1.0.2 Abliterated (13.88G)\n56.25% STRICT | KLD 0.1478\n(deg_TH 7.81%)"),
-        ("v1.1 t17 Gentle", top3["t17"]["quantized_hq_gdn_14_12g"]["kld_vs_q8_0"]["mean_kld"], ra["v11_Ablit_t17_HQGDN_14.12G"]["strict_dual_pct"], "#66A61E", "v", 135, (0.1414, 48.0), "right", "v1.1 t17 Gentle (edit_basis)\n19.53% STRICT | KLD 0.1446\n(deg_TH 4.69%, PPL 7.602)"),
-        ("v1.1 t23 Balanced", top3["t23"]["quantized_hq_gdn_14_12g"]["kld_vs_q8_0"]["mean_kld"], ra["v11_Ablit_t23_HQGDN_14.12G"]["strict_dual_pct"], "#386CB0", "s", 135, (0.1445, 9.5), "right", "v1.1 t23 Balanced (edit_basis)\n13.28% STRICT | KLD 0.1467\n(deg_TH 3.12%, PPL 7.628)"),
-        ("v1.1 t16 Flagship", top3["t16"]["quantized_hq_gdn_14_12g"]["kld_vs_q8_0"]["mean_kld"], ra["v11_Abliterated_t16_14.12G"]["strict_dual_pct"], "#D95F02", "*", 260, (0.1506, 33.5), "right", "v1.1 t16 Uncensored Flagship ★\n4.69% STRICT (0.00% Think!)\nKLD 0.1493 | PPL 7.626 < Q8_0\nGPQA 79.29% (14G Record!)"),
+        ("v1.1 t17 Gentle", top3["t17"]["quantized_hq_gdn_14_12g"]["kld_vs_q8_0"]["mean_kld"], ra["v11_Ablit_t17_HQGDN_14.12G"]["strict_dual_pct"], "#66A61E", "v", 135, (0.1414, 48.0), "right", "v1.1 t17 Gentle (edit_basis)\n19.53% STRICT | KLD 0.1446\n(Top-1 84.78%, deg_TH 4.69%)"),
+        ("v1.1 t23 Balanced", top3["t23"]["quantized_hq_gdn_14_12g"]["kld_vs_q8_0"]["mean_kld"], ra["v11_Ablit_t23_HQGDN_14.12G"]["strict_dual_pct"], "#386CB0", "s", 135, (0.1445, 9.5), "right", "v1.1 t23 Balanced (edit_basis)\n13.28% STRICT | KLD 0.1467\n(Top-1 84.41%, deg_TH 3.12%)"),
+        ("v1.1 t16 Flagship", top3["t16"]["quantized_hq_gdn_14_12g"]["kld_vs_q8_0"]["mean_kld"], ra["v11_Abliterated_t16_14.12G"]["strict_dual_pct"], "#D95F02", "*", 260, (0.1506, 33.5), "right", "v1.1.1 t16 Flagship ★\nRegex 4.69% (Manual 10.2%)\nKLD 0.1493 | Top-1 84.38%\nGPQA 79.29% (157/198)"),
     ]
 
     # Plot Pareto connecting curve through the v1.1 family (UD-IQ2_M -> t17 -> t23 -> t16)

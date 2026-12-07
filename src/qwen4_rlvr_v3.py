@@ -37,6 +37,7 @@ import os
 import random
 import re
 import sys
+import warnings
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
@@ -185,8 +186,8 @@ def load_gpqa_diamond_blocklist(
                         qtxt = str(rec.get("question") or rec.get("Question") or "").strip()
                         if qtxt:
                             questions.append(qtxt)
-                except Exception:
-                    pass
+                except (OSError, json.JSONDecodeError) as exc:
+                    warnings.warn(f"Failed to read local GPQA blocklist {p} ({type(exc).__name__}: {exc}).", RuntimeWarning, stacklevel=2)
 
     # 2. Load canonical 198 GPQA Diamond questions from HF datasets
     if allow_hf_download and len(questions) < 190:
@@ -207,7 +208,8 @@ def load_gpqa_diamond_blocklist(
                 if loaded:
                     questions.extend(loaded)
                     break
-            except Exception:
+            except Exception as exc:
+                warnings.warn(f"GPQA Diamond source {ds_name} unavailable ({type(exc).__name__}: {exc}); trying fallback.", RuntimeWarning, stacklevel=2)
                 continue
 
     return build_gpqa_blocklist_from_questions(questions, ngram_n=ngram_n)

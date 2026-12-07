@@ -262,7 +262,7 @@ class LlamaServerHandle:
                 if r.status_code == 200 and r.json().get("status") == "ok":
                     print(f"[server] Ready at {self.base_url} (log={self.log_path.name})", flush=True)
                     return self
-            except Exception:
+            except (requests.RequestException, ValueError):
                 pass
             time.sleep(1.0)
         self.__exit__(None, None, None)
@@ -272,7 +272,7 @@ class LlamaServerHandle:
         if self._log_f is not None:
             try:
                 self._log_f.close()
-            except Exception:
+            except OSError:
                 pass
             self._log_f = None
 

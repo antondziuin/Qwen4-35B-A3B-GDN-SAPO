@@ -1,18 +1,18 @@
 {
-  "schema_version": "qwen4_v11_rtx5080_telemetry_and_ablations_v1",
+  "schema_version": "qwen4_v111_rtx5080_telemetry_and_ablations_v2",
   "gpu": "NVIDIA GeForce RTX 5080 (16,303 MiB VRAM)",
   "v11_abliterated_t16_hqgdn_14_12g": {
     "hf_filename_shard1": "Qwen4-35B-A3B-GDN-SAPO-Abliterated-UD-IQ2_M-00001-of-00002.gguf",
     "hf_filename_shard2": "Qwen4-35B-A3B-GDN-SAPO-Abliterated-UD-IQ2_M-00002-of-00002.gguf",
-    "file_bytes": 15163269568,
+    "file_bytes": 15163270144,
     "file_gib": 14.1219,
-    "sha256": "ee49f27cc0a9d2307f92cb5903bf1dd2f13d7d753383262f21a2867c1607cf5a",
+    "sha256": "5d67eba476c478984981d5a4fd3690317a5ac3a52703d2acd71470d25feb47f7",
     "tensor_payload_sha256": "1114fa8af0e03b41efa1f31f8b6e66317ea4e3e28392196264f718570402ac7d",
     "ple_shard2_bytes": 11520258240,
     "ple_shard2_sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
     "audit": {
-      "total_kv_fields": 76,
-      "unsloth_hits": 0,
+      "total_kv_fields": 81,
+      "donor_provenance_kv_hits": 6,
       "tensor_count": 911,
       "forbidden_quant_count": 0,
       "gdn_types": {
@@ -46,10 +46,10 @@
         "general.sampling.top_k": 20,
         "general.sampling.top_p": 0.949999988079071,
         "general.sampling.temp": 1.0,
-        "general.name": "Qwen4-35B-A3B-GDN-SAPO v1.1 Abliterated",
+        "general.name": "Qwen4-35B-A3B-GDN-SAPO v1.1.1 Abliterated",
         "general.size_label": "256x23B",
         "general.license": "apache-2.0",
-        "general.quantized_by": "AntonDziuin",
+        "general.quantized_by": "Unsloth (UD-IQ2_M donor) + AntonDziuin (surgical graft)",
         "general.repo_url": "https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF",
         "general.tags": [
           "qwen4",
@@ -60,20 +60,26 @@
           "uncensored",
           "hq-gdn",
           "ud-graft",
+          "unsloth-donor",
           "gguf"
         ],
         "general.quantization_version": 2,
         "general.file_type": 29,
-        "quantize.imatrix.file": "Qwen4-35B-A3B-GDN-SAPO-v1.1/imatrix.gguf",
-        "quantize.imatrix.dataset": "calibration_Qwen4-35B-A3B.txt",
+        "quantize.imatrix.file": "Qwen4-35B-A3B-GGUF/imatrix_unsloth.gguf",
+        "quantize.imatrix.dataset": "unsloth_calibration_Qwen4-35B-A3B.txt",
         "quantize.imatrix.entries_count": 632,
         "quantize.imatrix.chunks_count": 93,
         "split.no": 0,
         "split.tensors.count": 912,
         "split.count": 2,
         "general.basename": "Qwen4-35B-A3B-GDN-SAPO-Abliterated",
-        "general.version": "v1.1.0",
-        "general.organization": "AntonDziuin"
+        "general.version": "v1.1.1",
+        "general.organization": "AntonDziuin",
+        "general.source.donor": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+        "general.base_model.0.name": "Qwen4-35B-A3B",
+        "general.base_model.0.organization": "Qwen",
+        "general.base_model.count": 1,
+        "general.description": "Surgical GDN-SAPO + rank-3 mode-split selective-MoE abliteration HQ-GDN graft onto Unsloth Dynamic v3.1 UD-IQ2_M donor (84.50% of Shard-1 weight bytes preserved verbatim from upstream Unsloth UD-IQ2_M)."
       }
     },
     "wikitext2_ppl_rtx5080": {
@@ -152,6 +158,36 @@
       "coherent_code_pass": true,
       "needle_pass": true,
       "needle_ans": "ORBIT-7314-DELTA"
+    },
+    "v110_pre_provenance_sha256": "ee49f27cc0a9d2307f92cb5903bf1dd2f13d7d753383262f21a2867c1607cf5a",
+    "tensors_verified_identical": 911,
+    "kv_provenance": {
+      "general.name": "Qwen4-35B-A3B-GDN-SAPO v1.1.1 Abliterated",
+      "general.basename": "Qwen4-35B-A3B-GDN-SAPO-Abliterated",
+      "general.version": "v1.1.1",
+      "general.organization": "AntonDziuin",
+      "general.license": "apache-2.0",
+      "general.quantized_by": "Unsloth (UD-IQ2_M donor) + AntonDziuin (surgical graft)",
+      "general.source.donor": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+      "general.repo_url": "https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-Abliterated-GGUF",
+      "general.base_model.0.name": "Qwen4-35B-A3B",
+      "general.base_model.0.organization": "Qwen",
+      "general.base_model.count": 1,
+      "general.description": "Surgical GDN-SAPO + rank-3 mode-split selective-MoE abliteration HQ-GDN graft onto Unsloth Dynamic v3.1 UD-IQ2_M donor (84.50% of Shard-1 weight bytes preserved verbatim from upstream Unsloth UD-IQ2_M).",
+      "general.tags": [
+        "qwen4",
+        "qwen4_moe",
+        "gdn-sapo",
+        "rlvr",
+        "abliterated",
+        "uncensored",
+        "hq-gdn",
+        "ud-graft",
+        "unsloth-donor",
+        "gguf"
+      ],
+      "quantize.imatrix.file": "Qwen4-35B-A3B-GGUF/imatrix_unsloth.gguf",
+      "quantize.imatrix.dataset": "unsloth_calibration_Qwen4-35B-A3B.txt"
     }
   },
   "v3_c15_2bit_moe_quant_ablations": {
@@ -670,5 +706,70 @@
     "sha256_mismatches": 0,
     "alignment_errors": 0,
     "verified": true
+  },
+  "release": "v1.1.1",
+  "v111_improved_v2_c10_13_88g_provenance": {
+    "hf_filename_shard1": "Qwen4-35B-A3B-GDN-SAPO-v2-UD-Graft-13.88GiB-00001-of-00002.gguf",
+    "hf_filename_shard2": "Qwen4-35B-A3B-GDN-SAPO-v2-UD-Graft-13.88GiB-00002-of-00002.gguf",
+    "file_bytes": 14903993216,
+    "file_gib": 13.8804,
+    "sha256": "6d8c70da65799faca39ec7bc44ebd8225447cf187204cf0cc982b21ddc71f2ab",
+    "v102_pre_provenance_sha256": "b67ebf7fc4caa5a0683867a180b2b0280b707323450553328625b8dfafccdcb2",
+    "tensor_payload_sha256": "5e6cde65d2f1ee214b71afc7983069ee0dc45af4be1947eb72e5ccb3c7e4d025",
+    "tensors_verified_identical": 911,
+    "ple_shard2_bytes": 11520258240,
+    "ple_shard2_sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+    "kv_provenance": {
+      "general.name": "Qwen4-35B-A3B-GDN-SAPO (v2 c10 UD-Graft)",
+      "general.basename": "Qwen4-35B-A3B-GDN-SAPO",
+      "general.version": "v1.1.1",
+      "general.organization": "AntonDziuin",
+      "general.license": "apache-2.0",
+      "general.quantized_by": "Unsloth (UD-IQ2_M donor) + AntonDziuin (surgical graft)",
+      "general.source.donor": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+      "general.repo_url": "https://huggingface.co/AntonDziuin/Qwen4-35B-A3B-GDN-SAPO-GGUF",
+      "general.base_model.0.name": "Qwen4-35B-A3B",
+      "general.base_model.0.organization": "Qwen",
+      "general.base_model.count": 1,
+      "general.description": "Surgical GDN-SAPO RLVR graft (90 active GDN tensors) onto Unsloth Dynamic v3.1 UD-IQ2_M donor (93.96% of Shard-1 weight bytes preserved verbatim from upstream Unsloth UD-IQ2_M).",
+      "general.tags": [
+        "qwen4",
+        "qwen4_moe",
+        "gdn-sapo",
+        "rlvr",
+        "ud-graft",
+        "unsloth-donor",
+        "gguf"
+      ],
+      "quantize.imatrix.file": "Qwen4-35B-A3B-GGUF/imatrix_unsloth.gguf",
+      "quantize.imatrix.dataset": "unsloth_calibration_Qwen4-35B-A3B.txt"
+    }
+  },
+  "perplexity_anomaly_root_cause_audit": {
+    "summary": "Empirical resolution of two WikiText-2 perplexity anomalies observed during v1.1.0 evaluation: (a) Unsloth Dynamic v3.1 quants scoring lower raw WikiText-2 PPL than lossless Q8_0, and (b) a -0.215 PPL offset between cloud A100 and local RTX 5080 runs of the identical GGUF file.",
+    "anomaly_a_unsloth_dynamic_v31_ppl_inversion": {
+      "observation": "2-bit Unsloth Dynamic v3.1 quants scored lower raw WikiText-2 PPL than un-tuned Base Q8_0 (UD-IQ2_S 7.1686 < UD-IQ2_M 7.1810 < Base Q8_0 7.6422 on A100) even as Mean KLD vs Q8_0 worsened monotonically (UD-IQ2_M 0.13495 -> UD-IQ2_S 0.16318) and Top-1 agreement dropped (85.00% -> 83.66%).",
+      "ple_q4_ruled_out": "Every non-Unsloth quant evaluated on the exact same PLE-Q4 shard and Q8_0 reference showed expected higher PPL than Q8_0: Base CNIF-13.81G = 8.0151 (+4.76%, KLD 0.2000), Base CNIF-13.06G = 8.2021 (+7.21%, KLD 0.2412), Base HCQ8-13.06G = 8.4076 (+9.89%, KLD 0.2674). On local RTX 5080 with identical PLE-Q4, ISTA-DASLab GSQ-RCO-IQ3_XXS = 7.4597 vs UD-IQ2_M = 6.9449.",
+      "root_cause": "Unsloth Dynamic v3.1 optimizes superblock d/dmin scales and IQ2_S codes on its calibration corpus (unsloth_calibration_Qwen4-35B-A3B.txt, containing Wikipedia/WikiText-like prose). Lower-bitrate UD-IQ2_S has more IQ2_S layers tuned on that calibration distribution, lowering raw WikiText-2 PPL even while true KL divergence from Q8_0 worsens.",
+      "implication": "Mean KLD vs Q8_0 (not raw WikiText-2 PPL) is the valid quantization fidelity metric. Under Mean KLD, both shipped grafts sit slightly above the untouched UD-IQ2_M donor (Improved 0.13937 vs 0.13495; Abliterated t16 0.14933 vs 0.13495)."
+    },
+    "anomaly_b_cloud_vs_local_wikitext2_serialization_offset": {
+      "observation": "The identical v1.1 Q4_K-GDN 13.88G file scored PPL 7.4742 +/- 0.1233 on cloud A100 vs 7.2592 +/- 0.1183 on local RTX 5080 (delta = -0.2150 PPL).",
+      "root_cause": "Different newline serialization of Salesforce/wikitext (wikitext-2-raw-v1, test split): cloud runs used '\\n'.join(row['text'] for row in ds) (1,292,013 B, inserting extra blank-line tokens), whereas local RTX 5080 runs used single-newline serialization (1,287,656 B LF / 1,290,547 B CRLF; 4,357 fewer newline chars).",
+      "controlled_rtx5080_verification": {
+        "v11_q4k_gdn_local_single_nl_ppl": 7.2592,
+        "v11_q4k_gdn_local_cloud_join_ppl": 7.4862,
+        "v11_q4k_gdn_cloud_a100_ppl": 7.4742,
+        "v11_q4k_gdn_residual_delta_ppl": 0.012,
+        "base_ud_iq2_m_local_single_nl_ppl": 6.9449,
+        "base_ud_iq2_m_local_cloud_join_ppl": 7.1687,
+        "base_ud_iq2_m_cloud_a100_ppl": 7.181,
+        "base_ud_iq2_m_residual_delta_ppl": -0.0123,
+        "variance_explained_pct": 94.5,
+        "crlf_vs_lf_delta_ppl": 0.0,
+        "flash_attn_on_vs_off_delta_ppl": -0.0055
+      },
+      "implication": "Local RTX 5080 PPLs are internally apples-to-apples, and cloud A100 KLD/PPL runs are internally apples-to-apples, but raw PPLs should not be compared across machines."
+    }
   }
 }

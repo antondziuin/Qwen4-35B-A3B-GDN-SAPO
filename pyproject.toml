@@ -1,0 +1,68 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qwen4-35b-a3b-gdn-sapo"
+version = "1.1.1"
+description = "GDN-Only SAPO RLVR, Variant C Mode-Split Iterative Abliteration, and Surgical GGUF/Basalt Splicing for Qwen4-35B-A3B"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Anton Dziuin" },
+]
+keywords = [
+    "qwen4",
+    "gdn",
+    "gated-deltanet",
+    "rlvr",
+    "sapo",
+    "abliteration",
+    "gguf",
+    "quantization",
+    "moe",
+]
+dependencies = [
+    "torch>=2.6.0",
+    "transformers>=5.0.0",
+    "peft>=0.15.0",
+    "accelerate>=1.5.0",
+    "safetensors>=0.5.0",
+    "huggingface-hub>=0.29.0",
+    "datasets>=3.4.0",
+    "gguf>=0.14.0",
+    "numpy>=1.26.0",
+    "scipy>=1.11.0",
+    "requests>=2.31.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "matplotlib>=3.9.0",
+    "pyyaml>=6.0.1",
+]
+verifiers = [
+    "syllapy>=0.7.2",
+    "nltk>=3.9.0",
+    "langdetect>=1.0.9",
+    "immutabledict>=4.2.0",
+    "emoji>=2.14.0",
+    "absl-py>=2.1.0",
+    "sympy>=1.13.0",
+]
+abliterate = [
+    "optuna>=4.2.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO"
+Repository = "https://github.com/antondziuin/Qwen4-35B-A3B-GDN-SAPO"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+    "network: tests that download datasets from Hugging Face Hub (deselect with '-m \"not network\"')",
+]

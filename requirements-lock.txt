@@ -1,0 +1,29 @@
+# Verified dependency lockfile for Qwen4-35B-A3B-GDN-SAPO v1.1.1
+#
+# Recorded from the verified local test/evaluation environment (Python 3.13.9,
+# CUDA 12.8 PyTorch wheel `torch==2.11.0+cu128`; A100 RLVR/abliteration runs
+# used `peft==0.22.0` + `optuna>=4.2.0`). For CPU-only CI or Python 3.10/3.12,
+# install from `requirements.txt` or `pyproject.toml`.
+
+absl-py==2.5.1
+accelerate==1.13.0
+datasets==4.8.5
+emoji==2.16.0
+gguf==0.19.0
+huggingface-hub==1.15.0
+immutabledict==4.3.1
+langdetect==1.0.9
+matplotlib==3.11.1
+nltk==3.10.4
+numpy==2.2.6
+peft==0.21.2
+pytest==9.1.1
+pyyaml==6.0.3
+requests==2.32.3
+# Note: local test env had pre-release safetensors==0.8.0rc0; standard PyPI stable pin below:
+safetensors==0.7.0
+scipy==1.18.1
+syllapy==0.8.0
+sympy==1.14.0
+torch==2.11.0
+transformers==5.9.0
